@@ -210,9 +210,12 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
 
     /**
      * {@code ServicioSocios.consultarSocio(idSocio): FichaSocio} → {@code
-     * pantalla.mostrarSocioElegido(FilaSocio.desde(ficha.socio), FilaCuota.desde(cuotaVigente, false))}, con la
-     * cuota más reciente de {@code ficha.estadoCuenta} («Cuota del grupo»; null si no hay). Guarda el socio
-     * elegido y su texto «apellido, nombre (DNI)» para la confirmación (P-20).
+     * pantalla.mostrarSocioElegido(FilaSocio.desde(ficha.socio), FilaCuota.desde(cuota, false))} («Cuota del
+     * grupo») con el mismo criterio con el que la cadena de validadores rechaza la reserva ({@code
+     * ValidadorSocioHabilitado}, RN-11): si {@code ficha.grupo.tieneCuotaVencida()}, la cuota vencida más reciente
+     * de {@code ficha.estadoCuenta}; si no, la cuota más reciente (null si no hay). Así el aviso no muestra una
+     * cuota al día cuando la reserva se va a rechazar. Guarda el socio elegido y su texto «apellido, nombre (DNI)»
+     * para la confirmación (P-20).
      *
      * <p>Casos de uso: CU-28
      * @param idSocio socio elegido
@@ -222,11 +225,13 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
             idSocioElegido = idSocio;
             FilaSocio fila = FilaSocio.desde(ficha.getSocio());
             socioElegido = fila.apellido() + ", " + fila.nombre() + " (" + fila.dni() + ")";
-            Cuota vigente = ficha.getEstadoCuenta() == null ? null : ficha.getEstadoCuenta().stream()
+            boolean conCuotaVencida = ficha.getGrupo() != null && ficha.getGrupo().tieneCuotaVencida();
+            Cuota cuota = ficha.getEstadoCuenta() == null ? null : ficha.getEstadoCuenta().stream()
                     .filter(c -> c.getFechaEmision() != null)
+                    .filter(c -> !conCuotaVencida || c.estaVencida())
                     .max(Comparator.comparing(Cuota::getFechaEmision)).orElse(null);
             pantalla.mostrarSocioElegido(fila,
-                    vigente == null ? null : FilaCuota.desde(vigente, false));
+                    cuota == null ? null : FilaCuota.desde(cuota, false));
         });
     }
 

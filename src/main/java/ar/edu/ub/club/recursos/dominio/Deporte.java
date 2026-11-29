@@ -72,6 +72,23 @@ public class Deporte extends EntidadPersistente {
      * @throws ErrorNegocio si el nombre falta o excede 40 caracteres, o la descripción excede 200
      */
     private void asignarDatos(String nombre, String descripcion) {
+        validarDatos(nombre, descripcion);
+        this.nombre = nombre.trim();
+        this.descripcion = descripcion == null || descripcion.isBlank() ? null : descripcion.trim();
+    }
+
+    /**
+     * Regla de formato de los datos de un deporte (CU-18 FA2, CU-19 FA3): nombre obligatorio de hasta 40
+     * caracteres (sin contar los espacios de los extremos) y descripción opcional de hasta 200. La usan el
+     * constructor, {@code modificar} y {@code ServicioRecursos}, que la verifica antes de buscar nombres repetidos.
+     *
+     * <p>Casos de uso: CU-18, CU-19
+     * @param nombre nombre ingresado
+     * @param descripcion descripción ingresada (puede ser null o vacía)
+     * @throws ErrorNegocio con campo {@code nombre} si el nombre falta o excede 40 caracteres, o con campo
+     *     {@code descripcion} si la descripción excede 200
+     */
+    public static void validarDatos(String nombre, String descripcion) {
         String limpio = nombre == null ? "" : nombre.trim();
         if (limpio.isEmpty() || limpio.length() > LARGO_NOMBRE) {
             throw new ErrorNegocio("nombre", "Ingrese un nombre de hasta " + LARGO_NOMBRE + " caracteres.");
@@ -80,8 +97,6 @@ public class Deporte extends EntidadPersistente {
         if (texto != null && texto.length() > LARGO_DESCRIPCION) {
             throw new ErrorNegocio("descripcion", "La descripción admite hasta " + LARGO_DESCRIPCION + " caracteres.");
         }
-        this.nombre = limpio;
-        this.descripcion = texto;
     }
 
     /**

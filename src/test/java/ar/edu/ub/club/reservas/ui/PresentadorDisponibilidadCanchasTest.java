@@ -22,6 +22,9 @@ import ar.edu.ub.club.agenda.dominio.TurnoDisponible;
 import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.seguridad.ControlAcceso;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
+import ar.edu.ub.club.cuotas.dominio.Cuota;
+import ar.edu.ub.club.cuotas.ui.FilaCuota;
+import ar.edu.ub.club.grupos.dominio.GrupoFamiliar;
 import ar.edu.ub.club.recursos.aplicacion.ServicioRecursos;
 import ar.edu.ub.club.recursos.dominio.Cancha;
 import ar.edu.ub.club.recursos.dominio.Deporte;
@@ -320,5 +323,99 @@ class PresentadorDisponibilidadCanchasTest {
         assertNull(filas.getValue().get(0).ocupadoPor());
         assertEquals("OCUPADO", filas.getValue().get(0).estado());
         verify(reservas, never()).consultarReservasClub(any());
+    }
+
+    /**
+     * Crea una cuota simulada con período, fecha de emisión y si está vencida.
+     *
+     * <p>Casos de uso: CU-28
+     * @param periodo período AAAA-MM
+     * @param emision fecha de emisión
+     * @param vencida resultado de {@code estaVencida()}
+     * @return cuota simulada
+     */
+    private static Cuota cuota(String periodo, LocalDate emision, boolean vencida) {
+        Cuota c = mock(Cuota.class, org.mockito.Mockito.RETURNS_DEEP_STUBS);
+        when(c.getPeriodo()).thenReturn(periodo);
+        when(c.getFechaEmision()).thenReturn(emision);
+        when(c.estaVencida()).thenReturn(vencida);
+        return c;
+    }
+
+    /**
+     * Elige el socio 5 con un grupo que tiene o no una cuota vencida y las cuotas indicadas, y devuelve la cuota
+     * que recibe la pantalla.
+     *
+     * <p>Casos de uso: CU-28
+     * @param conVencida resultado de {@code GrupoFamiliar.tieneCuotaVencida()}
+     * @param cuotas estado de cuenta de la ficha
+     * @return cuota mostrada ({@code null} si ninguna)
+     */
+    private FilaCuota cuotaMostrada(boolean conVencida, List<Cuota> cuotas) {
+        Socio socio = mock(Socio.class);
+        when(socio.getEstado()).thenReturn(EstadoCuenta.ACTIVA);
+        GrupoFamiliar grupo = mock(GrupoFamiliar.class);
+        when(grupo.tieneCuotaVencida()).thenReturn(conVencida);
+        FichaSocio ficha = mock(FichaSocio.class);
+        when(ficha.getSocio()).thenReturn(socio);
+        when(ficha.getGrupo()).thenReturn(grupo);
+        when(ficha.getEstadoCuenta()).thenReturn(cuotas);
+        when(socios.consultarSocio(5L)).thenReturn(ficha);
+
+        presentador.alElegirSocio(5L);
+
+        ArgumentCaptor<FilaCuota> mostrada = ArgumentCaptor.forClass(FilaCuota.class);
+        verify(pantalla).mostrarSocioElegido(any(), mostrada.capture());
+        return mostrada.getValue();
+    }
+
+    /**
+     * Con una cuota vencida en el grupo, P-19 muestra la cuota vencida aunque haya una emitida después (el mismo
+     * criterio, «alguna vencida», con el que se rechaza la reserva).
+     *
+     * <p>Casos de uso: CU-28
+     */
+    @Test
+    void socioElegidoMuestraLaCuotaVencida() {
+        Cuota vencida = cuota("2026-09", LocalDate.of(2026, 9, 1), true);
+        Cuota ultima = cuota("2026-10", LocalDate.of(2026, 10, 1), false);
+
+        FilaCuota mostrada = cuotaMostrada(true, List.of(ultima, vencida));
+
+        assertEquals("2026-09", mostrada.periodo());
+    }
+
+    /**
+     * Sin cuotas vencidas, P-19 muestra la cuota más reciente.
+     *
+     * <p>Casos de uso: CU-28
+     */
+    @Test
+    void socioElegidoSinVencidaMuestraLaUltima() {
+        Cuota anterior = cuota("2026-09", LocalDate.of(2026, 9, 1), false);
+        Cuota ultima = cuota("2026-10", LocalDate.of(2026, 10, 1), false);
+
+        FilaCuota mostrada = cuotaMostrada(false, List.of(anterior, ultima));
+
+        assertEquals("2026-10", mostrada.periodo());
+    }
+
+    /**
+     * La columna «Estado» de P-19 muestra «Libre», «Ocupado» y «No disponible» en lugar de los nombres del enum.
+     *
+     * <p>Casos de uso: CU-26
+     */
+    @Test
+    void estadoDelTurnoLegible() {
+        FilaTurno libre = new FilaTurno(1L, "C", "D", LocalDate.now(), LocalTime.of(18, 0), LocalTime.of(19, 0),
+                "LIBRE", null);
+        FilaTurno ocupado = new FilaTurno(1L, "C", "D", LocalDate.now(), LocalTime.of(18, 0), LocalTime.of(19, 0),
+                "OCUPADO", null);
+        FilaTurno noDisponible = new FilaTurno(1L, "C", "D", LocalDate.now(), LocalTime.of(18, 0),
+                LocalTime.of(19, 0), "NO_DISPONIBLE", null);
+
+        assertEquals("Libre", libre.estadoTexto());
+        assertEquals("Ocupado", ocupado.estadoTexto());
+        assertEquals("No disponible", noDisponible.estadoTexto());
     }
 }

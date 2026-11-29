@@ -1,6 +1,6 @@
 package ar.edu.ub.club.agenda.ui;
 
-import ar.edu.ub.club.agenda.aplicacion.DatosReglaReserva;
+import ar.edu.ub.club.agenda.dominio.DatosReglaReserva;
 import ar.edu.ub.club.compartido.ui.PantallaBase;
 
 /**

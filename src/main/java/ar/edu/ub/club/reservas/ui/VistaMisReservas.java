@@ -132,7 +132,8 @@ public class VistaMisReservas extends VistaProtegida implements PantallaMisReser
     }
 
     /**
-     * Muestra el detalle con sus notificaciones y, si está confirmada, la opción Cancelar (CU-30).
+     * Muestra el detalle con sus notificaciones y, si está confirmada, el plazo de cancelación y, si además el turno
+     * no comenzó ({@code d.cancelable()}), la opción Cancelar (CU-30).
      *
      * <p>Casos de uso: CU-29, CU-30
      * @param d detalle de la reserva
@@ -153,9 +154,12 @@ public class VistaMisReservas extends VistaProtegida implements PantallaMisReser
         if ("CONFIRMADA".equals(d.estado())) {
             String plazo = d.plazoCancelacionHoras() == null ? ""
                     : " Puede cancelar hasta " + d.plazoCancelacionHoras() + " horas antes del turno.";
-            Button cancelar = new Button("Cancelar reserva", e -> confirmarCancelacion(d));
-            cancelar.addThemeVariants(ButtonVariant.LUMO_ERROR);
-            detalle.add(new Paragraph(plazo.trim()), cancelar);
+            detalle.add(new Paragraph(plazo.trim()));
+            if (d.cancelable()) {
+                Button cancelar = new Button("Cancelar reserva", e -> confirmarCancelacion(d));
+                cancelar.addThemeVariants(ButtonVariant.LUMO_ERROR);
+                detalle.add(cancelar);
+            }
         }
     }
 

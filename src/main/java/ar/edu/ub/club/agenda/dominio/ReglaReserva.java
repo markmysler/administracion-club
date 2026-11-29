@@ -1,6 +1,5 @@
 package ar.edu.ub.club.agenda.dominio;
 
-import ar.edu.ub.club.agenda.aplicacion.DatosReglaReserva;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.persistencia.EntidadPersistente;
 import java.time.Duration;

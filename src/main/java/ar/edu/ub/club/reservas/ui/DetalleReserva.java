@@ -11,7 +11,8 @@ import java.util.List;
 
 /**
  * Detalle de una reserva (P-21, P-22, P-23): socio, cancha, turno, estado, quién la registró o canceló y el motivo,
- * versión (control optimista de P-23), plazos de cancelación y modificación vigentes y sus notificaciones.
+ * versión (control optimista de P-23), si se ofrece «Cancelar», plazos de cancelación y modificación vigentes y sus
+ * notificaciones.
  *
  * <p>Modelo de vista inmutable (record) que construye el presentador; la vista solo lo muestra.
  *
@@ -33,23 +34,27 @@ import java.util.List;
  * @param canceladaPor nombre de la cuenta que la canceló o {@code null}
  * @param motivoCancelacion motivo o {@code null}
  * @param version versión del control optimista
+ * @param cancelable true si está confirmada y el turno no comenzó ({@code Reserva.esVigente(ahora)}): solo entonces
+ *                   se ofrece «Cancelar»
  * @param plazoCancelacionHoras anticipación mínima de cancelación del socio
  * @param plazoModificacionHoras anticipación mínima de modificación
  * @param notificaciones notificaciones de la reserva
  */
-public record DetalleReserva(Long id, Long idSocio, String socio, String dniSocio, Long idCancha, Long idDeporte, String cancha, String deporte, LocalDate fecha, LocalTime horaInicio, LocalTime horaFin, String estado, LocalDateTime fechaCreacion, String registradaPor, String canceladaPor, String motivoCancelacion, Integer version, Integer plazoCancelacionHoras, Integer plazoModificacionHoras, List<FilaNotificacion> notificaciones) {
+public record DetalleReserva(Long id, Long idSocio, String socio, String dniSocio, Long idCancha, Long idDeporte, String cancha, String deporte, LocalDate fecha, LocalTime horaInicio, LocalTime horaFin, String estado, LocalDateTime fechaCreacion, String registradaPor, String canceladaPor, String motivoCancelacion, Integer version, boolean cancelable, Integer plazoCancelacionHoras, Integer plazoModificacionHoras, List<FilaNotificacion> notificaciones) {
 
     /**
      * Construye el detalle desde la reserva, sus notificaciones ({@code FilaNotificacion.desde}) y la regla de
-     * reserva (plazos).
+     * reserva (plazos); {@code cancelable} es {@code reserva.esVigente(ahora)}.
      *
-     * <p>Casos de uso: CU-29, CU-31, CU-32
+     * <p>Casos de uso: CU-29, CU-30, CU-31, CU-32, CU-33
      * @param reserva reserva
      * @param notificaciones notificaciones de la reserva (puede ser vacía)
      * @param regla reglas de reserva vigentes ({@code null}: sin plazos)
+     * @param ahora fecha y hora actual del club ({@code Reloj.ahora()})
      * @return el detalle
      */
-    public static DetalleReserva desde(Reserva reserva, List<Notificacion> notificaciones, ReglaReserva regla) {
+    public static DetalleReserva desde(Reserva reserva, List<Notificacion> notificaciones, ReglaReserva regla,
+                                       LocalDateTime ahora) {
         Long idSocio = reserva.getSocio() == null ? null : reserva.getSocio().getId();
         String dni = reserva.getSocio() == null ? "" : reserva.getSocio().getDni();
         Long idCancha = reserva.getCancha() == null ? null : reserva.getCancha().getId();
@@ -66,21 +71,21 @@ public record DetalleReserva(Long id, Long idSocio, String socio, String dniSoci
                 idCancha, idDeporte, cancha, deporte, reserva.getTurno().getFecha(),
                 reserva.getTurno().getHoraInicio(), reserva.getTurno().getHoraFin(), reserva.getEstado().codigo(),
                 reserva.getFechaCreacion(), nombre(reserva.getRegistradaPor()), nombre(reserva.getCanceladaPor()),
-                reserva.getMotivoCancelacion(), reserva.getVersion(),
+                reserva.getMotivoCancelacion(), reserva.getVersion(), reserva.esVigente(ahora),
                 regla == null ? null : regla.getAnticipacionMinimaCancelacionHoras(),
                 regla == null ? null : regla.getAnticipacionMinimaModificacionHoras(), filas);
     }
 
     /**
      * Devuelve los datos de la reserva como fila de la grilla (identificador, turno, cancha, deporte, socio, DNI,
-     * estado y versión), para abrir desde el detalle el mismo diálogo de cancelación que desde la grilla de P-22
+     * estado, versión y si es cancelable), para abrir desde el detalle el mismo diálogo de cancelación que desde la grilla de P-22
      * (CU-33 paso 3: datos de la reserva y versión leída).
      *
      * <p>Casos de uso: CU-33
      * @return la fila equivalente
      */
     public FilaReserva aFila() {
-        return new FilaReserva(id, fecha, horaInicio, horaFin, cancha, deporte, socio, dniSocio, estado, version);
+        return new FilaReserva(id, fecha, horaInicio, horaFin, cancha, deporte, socio, dniSocio, estado, version, cancelable);
     }
 
     /**

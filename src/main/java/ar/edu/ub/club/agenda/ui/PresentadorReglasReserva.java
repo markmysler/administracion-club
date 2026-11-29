@@ -1,7 +1,7 @@
 package ar.edu.ub.club.agenda.ui;
 
-import ar.edu.ub.club.agenda.aplicacion.DatosReglaReserva;
 import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
+import ar.edu.ub.club.agenda.dominio.DatosReglaReserva;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
