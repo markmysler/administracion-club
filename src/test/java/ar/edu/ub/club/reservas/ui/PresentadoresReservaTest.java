@@ -268,6 +268,29 @@ class PresentadoresReservaTest {
     }
 
     /**
+     * Una vista nueva de P-22 (segunda visita, por ejemplo al volver de P-23) vuelve a recibir los filtros de deporte
+     * aunque el presentador, de alcance de UI, ya se hubiera cargado.
+     *
+     * <p>Casos de uso: CU-31, CU-32
+     */
+    @Test
+    void reservasClubVuelveALlenarLosFiltrosEnCadaVista() {
+        ServicioRecursos recursos = mock(ServicioRecursos.class);
+        when(recursos.listarDeportes()).thenReturn(List.of());
+        PresentadorReservasClub presentador = new PresentadorReservasClub(recursos, reservas, notificaciones, agenda,
+                mock(UsuarioActual.class), reloj);
+        PantallaReservasClub primera = mock(PantallaReservasClub.class);
+        presentador.vincular(primera);
+        presentador.cargar(new FiltroReservas());
+        PantallaReservasClub segunda = mock(PantallaReservasClub.class);
+        presentador.vincular(segunda);
+        presentador.cargar(new FiltroReservas());
+
+        verify(primera).mostrarFiltros(List.of());
+        verify(segunda).mostrarFiltros(List.of());
+    }
+
+    /**
      * P-23 vuelve a consultar los turnos con el último filtro cuando el turno ya fue reservado.
      *
      * <p>Casos de uso: CU-32

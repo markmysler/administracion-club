@@ -77,6 +77,22 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
     }
 
     /**
+     * Vincula una vista nueva de P-22 y olvida el último filtro, para que la primera carga de esa vista vuelva a
+     * llenar los combos de deporte y cancha. El presentador es de alcance de UI y Vaadin crea una vista nueva en
+     * cada visita (por ejemplo, al volver de P-23); antes, desde la segunda visita los combos quedaban vacíos.
+     *
+     * <p>Agregado en la versión 7.0.
+     *
+     * <p>Casos de uso: CU-31, CU-32, CU-33
+     * @param pantalla vista de P-22
+     */
+    @Override
+    public void vincular(PantallaReservasClub pantalla) {
+        super.vincular(pantalla);
+        ultimoFiltro = null;
+    }
+
+    /**
      * {@code ServicioRecursos.listarDeportes()} y {@code listarCanchas(null)} (filtros de deporte y cancha, primera
      * vez) y {@code ServicioReservas.consultarReservasClub(filtro): List<Reserva>} → {@code FilaReserva.desde(r,
      * reloj.ahora())}; sin

@@ -294,7 +294,7 @@ Tablas copiadas de las notas de implementación de cada módulo.
 
 Cambios del código que pide MODELO §12 a partir de la «Guía de errores de la documentación 6.1»: tipo 5 (el código
 no hacía lo que dicen 07A/02D, §12.4) y la dependencia de `ServicioAgenda` hacia `compartido.ui` (§12.3). El ciclo de
-dominio (§12.2) NO se implementó: la propuesta está en `docs/PROPUESTA_CICLO_DOMINIO_7.0.md`. Los literales que ya
+dominio se rompió con la opción A de `docs/PROPUESTA_CICLO_DOMINIO_7.0.md` (MODELO §12.1; tabla D7). Los literales que ya
 mostraba la app no se cambiaron (§12.5: los copia el documento). Columna «Diagramas»: lo que tienen que actualizar
 las sesiones de documentación.
 
@@ -384,7 +384,109 @@ las sesiones de documentación.
 | G7-10 | Cambio | CU-07 | `PresentadorAsociarSocio.alBuscar` (`MENSAJE_TEXTO`); `DialogoAsociarSocio` | Texto vacío listaba todos; «Confirmar» siempre habilitado | 2 a 60 caracteres en el campo `texto`; «Confirmar» se habilita al elegir un grupo (07A P-12) | sec_cu07 |
 | G7-11 | Agregado | CU-06 | `PantallaCategorias.marcarActiva()`; `PresentadorCategorias.alGuardar`; `VistaCategorias` (validadores `hastaDosDecimales`, `noSuperaMaximo`, `CampoDinero.montoIngresado()`) | «Categoría en uso» no volvía a marcar «Activa»; el importe se redondeaba y no tenía tope | Vuelve a marcar «Activa» y muestra el motivo; importe con hasta 2 decimales y hasta 9.999.999.999,99 (07A P-10) | sec_cu06 |
 
-### A decidir (no se cambió el código)
+### Ciclo de dominio: opción A (C1 + S1), decidida por el usuario (MODELO §12.1)
+
+Antes: el grafo de dominio tenía la componente {cuotas, pagos, socios, grupos} con cuatro ciclos (cuotas ↔ pagos,
+socios ↔ grupos, cuotas → socios → grupos → cuotas y cuotas → pagos → socios → grupos → cuotas). Ahora es acíclico:
+`accesos ← socios ← cuotas ← grupos`, `pagos → cuotas, socios, accesos` y el resto como antes. Lo verifican
+`ArquitecturaCapasTest.elDominioNoTieneCiclosEntreModulos` y `herramientas/grafo_dominio.py` (imprime el grafo de
+cualquier revisión: `python herramientas/grafo_dominio.py implementacion-6.0 HEAD`). Sin cambios de base de datos.
+
+| # | Tipo | CU | Elemento | Antes (6.1) | Ahora (7.0) | Diagramas |
+|---|---|---|---|---|---|---|
+| D7-1 | Cambio | CU-35, CU-36, emisión con saldo | `Cuota.registrarPagoAprobado()` | `registrarPagoAprobado(pago: Pago)` | Sin parámetro (C1): el `Pago` no lo leía ningún estado; desaparece `cuotas ..> pagos` | 07B cuotas.dominio, modelo global, est_cuota (Fig. 153), pat_state_cuota (Fig. 139), sec_cu35_p7/p8, sec_cu36_p3, col_cu35_webhook, col_cu36, col_emision, 04B Figura 2 |
+| D7-2 | Cambio | ídem | `EstadoCuota.registrarPagoAprobado(cuota)`, `EstadoCuotaPendiente`, `EstadoCuotaVencida` | `registrarPagoAprobado(cuota: Cuota, pago: Pago)` | `registrarPagoAprobado(cuota: Cuota)` | pat_state_cuota, 07B |
+| D7-3 | Cambio | ídem | Llamadores `ServicioPagos` (aprobación del webhook y pago manual), `RegistradorPagoConSaldo.alCubrirCuotaConSaldo` | `cuota.registrarPagoAprobado(pago)` | `cuota.registrarPagoAprobado()` | sec_cu35_p7/p8, sec_cu36_p3, pat_observer_dominio |
+| D7-4 | Cambio | todos los de socios y grupos | `Socio.idGrupoFamiliar: Long`, `getIdGrupoFamiliar()`, `asignarGrupoFamiliar(idGrupo: Long)`, `restaurarAsociaciones(categoria, idGrupoFamiliar: Long)` | `grupoFamiliar: GrupoFamiliar`, `getGrupoFamiliar()`, `asignarGrupoFamiliar(grupo)` | S1: el socio guarda solo el identificador; la asociación queda unidireccional `GrupoFamiliar → Socio` (`titular`, `integrantes`); desaparece `socios ..> grupos` | 07B socios.dominio, modelo global (asociación Socio–GrupoFamiliar unidireccional + atributo `idGrupoFamiliar`), 04B Figura 2, col_cu01 (Fig. 127) |
+| D7-5 | Cambio | CU-01, CU-07, CU-09 | `GrupoFamiliar.agregarIntegrante` | `socio.asignarGrupoFamiliar(this)` | `socio.asignarGrupoFamiliar(getId())` | sec_cu01_p3, sec_cu07, col_cu01 |
+| D7-6 | Cambio | CU-01 | `BrokerGrupoFamiliar.guardarPartes` | `put` de cada integrante | Antes del `put`, a los integrantes sin `idGrupoFamiliar` (alta de un grupo nuevo) les asigna el id recién generado | sec_cu01_p3 (1.10.x), col_cu01, 07C (sin cambios de tablas) |
+| D7-7 | Cambio | todos | `BrokerSocio.cargarAsociaciones`, `valoresInsercion` | Materializaba el `GrupoFamiliar` con `fachada().get` | Restaura el id leído de `socio.grupo_familiar_id`; escribe `getIdGrupoFamiliar()` | 07C, pat_broker |
+| D7-8 | Cambio | CU-03, CU-04, CU-07 | `ServicioSocios.grupoDe` (privado), `ServicioGruposFamiliares.asociarSocio` | `buscarUno(GrupoVigenteDeSocio).orElse(socio.getGrupoFamiliar())` | `…orElseGet(get(socio.getIdGrupoFamiliar(), GrupoFamiliar))` | sec_cu03, sec_cu04, sec_cu07, col_cu03 |
+| D7-9 | Agregado | CU-02, CU-04 | `ServicioSocios.titularesEntre(socios): Set<Long>` (permiso GESTIONAR_SOCIOS) | La columna «Titular» de P-06 se calculaba con `socio.grupoFamiliar.esTitular(socio)` | La fachada obtiene el grupo de cada socio por id y devuelve los ids de los titulares | 07B socios.aplicacion, sec_cu02/sec_cu04 (P-06) |
+| D7-10 | Cambio | CU-02, CU-04, CU-07, CU-10, CU-28 | `FilaSocio.desde(socio)` y nueva `FilaSocio.desde(socio, esTitular)`; `PresentadorListadoSocios.alBuscar` usa `titularesEntre` | `desde(socio)` navegaba al grupo | `desde(socio)` sin marca de titular (P-11 y P-19 no la muestran); `idGrupo` = `socio.getIdGrupoFamiliar()` | 07B socios.ui |
+
+### Segunda ronda tipo 5 (registros 02D_7.0, 07A_7.0, 08A_7.0, 08B_7.0)
+
+| # | Tipo | CU | Elemento | Antes | Ahora (7.0) | Diagramas |
+|---|---|---|---|---|---|---|
+| X7-1 | Cambio | CU-04 | `PresentadorFichaSocio`: constructor `(servicioSocios, servicioPagos, usuarioActual)`; `cargar(idSocio)` | P-08 no mostraba pagos (`DetalleSocio` con `List.of()`) | Pide `ServicioPagos.consultarPagos(usuario, filtro)` con `FiltroPagos.idGrupo` = grupo de la ficha (02D CU-04 paso 8, RF-04, 02D_7.0 T5-1) | sec_cu04, 07B socios.ui |
+| X7-2 | Cambio | CU-04 | `DetalleSocio.desde(ficha, pagos: List<Pago>)` (antes `desde(ficha)`); `VistaFichaSocio` (sección «Pagos del grupo»: Fecha, Cuota, Importe, Origen, Medio, Estado; vacía: «Sin registros») | — | Usa `pagos.ui.FilaPago.desde` | 07A P-08 (agregar la sección), 07B |
+| X7-3 | Agregado | CU-10 | `PresentadorGrupoFamiliar.alVerFicha(idSocio)`; `VistaGrupoFamiliar` (acción «Ver ficha» en la grilla de integrantes) | No había forma de ir de P-11 a P-08 | `navegarA("socios/ficha/" + id)` (CU-10 pasos 7-8) | sec_cu10, 07A P-11 (botón, no `RouterLink`) |
+| X7-4 | Agregado | todos | `DisposicionPrincipal.tituloPara(ruta, opciones)` (estático, de paquete); `afterNavigation` | Título = primera opción cuya ruta es prefijo («Pagos y comprobantes» en P-30 y P-31) | Coincidencia exacta y, si no, el prefijo más largo (07A_7.0 A-T5-01) | 07B compartido.ui |
+| X7-5 | Agregado | CU-35 | `PasarelaPago.obtenerResultadoPorReferencia(referencia: UUID)`; `PasarelaSimuladaAdapter`, `MercadoPagoAdapter` (`elegirPago(lista)` estático de paquete, `resultadoDe(id, mapa)` privado) | — | Consulta la pasarela por la referencia externa del pago (Mercado Pago: `GET /v1/payments/search?external_reference=…`) | 07B pagos.integracion, modelo global, 07C / 09 (puerto) |
+| X7-6 | Cambio | CU-35 (tarea de 24 h) | `ServicioPagos.consultarSinFallar(pago: PagoOnline)` (privado; antes recibía `idPagoPasarela`), `vencerPagosPendientes` | El pago pendiente nunca tenía `idPagoPasarela`: vencía sin consultar y el FA8 no podía ocurrir | Con id consulta `obtenerResultado(id)`; sin id, `obtenerResultadoPorReferencia(referenciaExterna)` (02D CU-35 restricción, FA7 13.3, FA8) | sec_tmp_vencer_pagos, 06 Figuras 6/8/9 |
+| X7-7 | Agregado | CU-26, CU-28, CU-32 | `FilaTurno.conOcupantes(turnos, reservas)` (y `ocupa` privado); `PresentadorDisponibilidadCanchas`: constructor `(servicioRecursos, servicioAgenda, servicioSocios, servicioReservas, usuarioActual, controlAcceso)`, `reservasDelDia(filtro)` privado; `PresentadorModificarReserva.reservasDelDia` privado | «Ocupado por» siempre vacío | El administrador ve «Apellido, Nombre» del socio en los turnos OCUPADO (reservas CONFIRMADA del día por cancha y horario); el socio no (RN-20, 02D CU-26; P-67). `TurnoDisponible.ocupadoPor` sigue en null | sec_cu26_p2, sec_cu28, sec_cu32, 07A P-19/P-23 |
+| X7-8 | Cambio | CU-27, CU-28 | `DialogoConfirmarReserva` (párrafo «Costo: Sin costo»; `getConfirmacion()`) | Sin indicación de costo | Muestra «Costo: Sin costo» (RN-10, 02D CU-27 paso 2 y CU-28 paso 8) | 07A P-20 |
+| X7-9 | Cambio | CU-27, CU-28 | `PantallaConfirmarReserva.cerrarConExito(confirmacion)` (antes sin parámetro); `PresentadorConfirmarReserva.confirmacion(reserva)` privado; `VistaDisponibilidadCanchas.abrirConfirmacion` | «La reserva quedó confirmada.» | CU-27: «Reserva confirmada para el dd/mm/aaaa de HH:MM a HH:MM en <cancha>»; CU-28: «Reserva registrada para Apellido, Nombre» (P-32) | sec_cu27, sec_cu28, 07A P-19/P-20 |
+| X7-10 | Cambio | CU-30 | `VistaMisReservas.confirmarCancelacion` (constante `ACLARACION_CANCELACION`) | Solo la pregunta | Agrega «La cancelación no genera cargos ni reintegros. El turno quedará libre» (RN-10) | 07A diálogo de CU-30 |
+| X7-11 | Agregado | CU-31 | `PantallaReservasClub.mostrarCanchas(opciones)`; `PresentadorReservasClub.alCambiarDeporte(idDeporte)`, `opcionesCancha` privado; `VistaReservasClub` (combo «Cancha», «Todas») | Sin filtro de cancha | Filtro «Cancha» acotado al deporte elegido; `FiltroReservas.idCancha` (RF-33) | sec_cu31, 07A P-22 |
+| X7-12 | Cambio | CU-32 | `AuditorReservas.alOcurrir` (`agregarValores` privado) | Solo `fechaHora` | En la modificación registra `idCancha`, `cancha`, `fecha`, `horaInicio`, `horaFin` con sufijo `Anterior` y `Nuevo` (02D CU-32 paso 15) | sec_cu32, pat_observer |
+| X7-13 | Cambio | CU-30, CU-33 | `ServicioReservas.cancelarReservaPropia(socio, idReserva, version)`, `cancelarReservaAdministrativa(administrador, idReserva, version, motivo)`, `verificarVersion(reserva, version)` privado (también lo usa `modificarReserva`); `PresentadorMisReservas.alCancelar(id, version)`, `PresentadorReservasClub.alCancelar(id, version, motivo)` | No recibían la versión mostrada | Si la versión cambió lanzan `ConcurrenciaException` → recarga con detalle (CU-30 FA5, CU-33 FA4) | sec_cu30, sec_cu33 |
+| X7-14 | Cambio | CU-33 | `PantallaReservasClub.pedirMotivoCancelacion(fila: FilaReserva)` (antes `(idReserva)`); `DetalleReserva.aFila()` | Diálogo con texto fijo | Muestra «Reserva: socio · cancha · dd/mm/aaaa · HH:MM a HH:MM» antes del motivo (CU-33 paso 3) | sec_cu33, 07A diálogo de CU-33 |
+
+### Recomendaciones aceptadas de `PREGUNTAS_7.0.md` (MODELO §12.2) que cambian el código
+
+| # | P | CU | Elemento | Antes | Ahora (7.0) | Diagramas |
+|---|---|---|---|---|---|---|
+| Q7-1 | P-03 | CU-01, CU-02 | `DatosSocio`: `socios.aplicacion` → `socios.dominio` (mismo nombre) | `Socio` dependía de aplicación | Objeto de comando del dominio; imports en `ServicioSocios`, `PantallaFormularioSocio`, `PresentadorFormularioSocio`, `VistaFormularioSocio` | 07B (socios.dominio), modelo global, 04B Figura 27/regla 1 |
+| Q7-2 | P-03 | CU-25 | `DatosReglaReserva`: `agenda.aplicacion` → `agenda.dominio` | `ReglaReserva` dependía de aplicación | Imports en `ServicioAgenda`, `PantallaReglasReserva`, `PresentadorReglasReserva`, `VistaReglasReserva` | 07B (agenda.dominio), modelo global |
+| Q7-3 | P-03 | CU-35 | `ResultadoPasarela`: `pagos.integracion` → `pagos.dominio` | `PagoOnline` dependía de integración | Imports en `ServicioPagos`, `PasarelaPago`, `PasarelaSimuladaAdapter`, `MercadoPagoAdapter` | 07B (pagos.dominio / integracion), modelo global |
+| Q7-4 | P-14 | CU-04 | `VistaFichaSocio` | Sin enlace | `RouterLink` «Volver al listado» a P-06 (`socios`); la sección de pagos es X7-1/X7-2 | 07A P-08 |
+| Q7-5 | P-29 | CU-15 | `ServicioAccesos.modificarDatosAcceso`; `VistaFormularioCuenta.formatoSiCambia(actual)` (estático de paquete) | Al modificar: 4–50 sin espacios | Si el usuario cambia, además `Usuario.PATRON_USERNAME` (servidor y `Binder`) | sec_cu15_p3, 07A P-14 |
+| Q7-6 | P-30 | CU-01 | `ServicioSocios.registrarSocio` | El rechazo de `PoliticaContrasenas.validar` salía sin campo | Se relanza como `ErrorNegocio("claveInicial", …)` | sec_cu01_p3 |
+| Q7-7 | P-35 | CU-11, CU-15, CU-16 | `VistaInicioSesion` (ayuda de la casilla); `VistaFormularioCuenta.mostrarModificacion` (ícono informativo del tipo de cuenta y párrafo) | Sin textos de ayuda | «Solo para cuentas de socio, durante 30 días. No usar en equipos compartidos»; ícono con «El tipo de cuenta no se modifica. Si la persona necesita otro tipo de cuenta, se crea una cuenta nueva (CU-01 o CU-14)»; «Al guardar se cierran las sesiones abiertas de la cuenta» (solo cuentas activas). Literales del 07A 6.x | 07A P-01, P-14 |
+| Q7-8 | P-39 | CU-03, CU-07, CU-27, CU-28 | `DialogoBase` (constructor protegido nuevo que agrega su `MensajeEstado`) | El `MensajeEstado` del diálogo no estaba en la pantalla | Primer hijo del diálogo, región `aria-live` en P-09, P-12 y P-20 (RNF-14) | 07B compartido.ui |
+| Q7-9 | P-40 | CU-37 | `src/main/frontend/themes/club/styles.css` (`@media print`) | Sin CSS de impresión | Imprime solo `.comprobante-imprimible`; oculta `.no-imprimir`, la barra y el menú | 07A P-29 |
+| Q7-10 | P-46 | todos | `orden` de las `OpcionMenu` en todos los `Menu*`; Javadoc de `OpcionMenu` y `MenuNavegacion.opcionesVisibles` | «Turnos disponibles» e «Inicio» con orden 10 | Valores únicos por área: Inicio 1, Instalaciones 10–13, Reservas 20–22, Mi club 30–31, Socios 40–42, Pagos 50–54, Administración 60–61, Reportes 70–71 (orden visible igual al de hoy) | 07A Fig. 29, 07B |
+| Q7-11 | P-47 | CU-01, CU-03, CU-09, CU-20, CU-23, CU-36 | `Reloj` inyectado (último parámetro del constructor) en `ServicioSocios` (`desactivarSocio`), `ServicioGruposFamiliares` (`crearGrupoUnipersonal`), `ServicioRecursos` (`ahora()` de instancia), `PresentadorPagoManual` (`ahora()` nuevo; `VistaPagoManual.confirmar` lo usa) | `now(RelojSistema.ZONA_CLUB)` / `LocalDateTime.now()` | Hora del club desde `Reloj` | sec_cu03, sec_cu01_p3, sec_cu20, sec_cu23, sec_cu36 (participante `:Reloj`) |
+| Q7-12 | P-48 | tarea de 24 h (CU-35) | `ServicioPagos.vencerPagosPendientes` (`@Transactional(readOnly = true)`), `vencerEnTransaccion(referencia, resultado, ahora)` privado; constructor con `TransactionTemplate` (`REQUIRES_NEW`) | Una transacción para todo el lote | Una transacción por pago (como `finalizarReservasCumplidas`); un error se registra y el lote sigue. Además relee el pago con bloqueo (`PagoPorReferenciaExterna(ref, true)`) y no lo toca si ya no está PENDIENTE | 06 Figuras 6/8/9 («transacciones propias»), sec_tmp_vencer_pagos |
+| Q7-13 | P-49 | CU-38, CU-39 | `ServicioReportes(reportes: List<Reporte>, exportadores: List<ExportadorReporte>, controlAcceso, usuarioActual)`; `Reporte.tipo()` y `ExportadorReporte.formato()` abstractos | Recibía las clases concretas | Mapas por `tipo()`/`formato()`; un tipo o formato repetido → `IllegalStateException` | pat_reportes, 07B reportes |
+| Q7-14 | P-50 | CU-37 | `ServicioPagos.obtenerComprobante` | Leía antes de verificar el permiso | Verifica `CONSULTAR_PAGOS_CLUB` o `CONSULTAR_PAGOS_PROPIOS` antes de leer | sec_cu37_p3 |
+| Q7-15 | P-51 | CU-34 | `ServicioPagos.consultarMediosYPasarela` | Admitía `REGISTRAR_PAGO_MANUAL` | Solo `CONFIGURAR_PAGOS` | sec_cu34, 06 |
+| Q7-16 | P-24 | CU-36 | `PresentadorPagoManual.alConflicto`; constante `ServicioPagos.MENSAJE_CUOTA_PAGADA` | Conflicto con el mensaje genérico | «La cuota ya fue pagada.» (la violación de `ux_pago_aprobado_por_cuota` ya daba ese texto) | sec_cu36_p3 |
+| Q7-17 | P-21 | CU-28 | `PresentadorDisponibilidadCanchas.alElegirSocio` | Mostraba la última cuota emitida | Si `grupo.tieneCuotaVencida()`, muestra la cuota vencida más reciente (el mismo criterio que rechaza la reserva) | sec_cu28_p1, 07A P-19 |
+| Q7-18 | P-22 | CU-30, CU-33 | `FilaReserva.desde(reserva, ahora)` y `DetalleReserva.desde(reserva, notificaciones, regla, ahora)` (componente nuevo `cancelable`); `Reloj` en `PresentadorMisReservas` y `PresentadorReservasClub`; `VistaMisReservas`, `VistaReservasClub` | «Cancelar» en reservas que ya comenzaron | Solo si `Reserva.esVigente(ahora)` (confirmada y sin comenzar) | 07A P-21/P-22, est_reserva |
+| Q7-19 | P-27 | CU-32 | `PantallaModificarReserva.volverConDetalle(idReserva)`; `PresentadorReservasClub.cargarConDetalle(filtro, idReserva)`; `VistaReservasClub.PARAMETRO_RESERVA` | Volvía a P-22 sin detalle | Vuelve a P-22 con `?reserva=<id>` y muestra el detalle de la reserva modificada (paso 16) | sec_cu32 |
+| Q7-20 | P-43 | CU-26 | `FilaTurno.estadoTexto()`; columna Estado de P-19 | «LIBRE», «OCUPADO», «NO_DISPONIBLE» | «Libre», «Ocupado», «No disponible» | 07A P-19 |
+| Q7-21 | P-53 | CU-26 | `ServicioAgenda.consultarDisponibilidad` | Con `idDeporte` nulo consultaba todas las canchas | `ErrorNegocio("idDeporte", "Elija el deporte.")` | sec_cu26_p2 |
+| Q7-22 | P-56 | CU-18, CU-19 | `Deporte.validarDatos(nombre, descripcion)` (estático, público); `ServicioRecursos.registrarDeporte`, `modificarDeporte` | La validación estaba en el constructor/`modificar` de `Deporte` (el Javadoc de la fachada ya era cierto) | La fachada valida primero (antes de buscar el nombre repetido); la regla queda en un solo lugar | sec_cu18, sec_cu19 |
+| Q7-23 | P-63 | CU-03 | `PresentadorDesactivarSocio.consultarAfectadas` (privado, lo usa `alAbrir`) | Rama `realizada = true` imposible | Eliminada | est_dialogo_baja |
+| Q7-24 | — (coordinación) | CU-40 | Javadoc de `ConsultasReportes.indicadores` | Decía «Pendiente» | Cita `CuotasEnEstado(EstadoCuotaPendiente.codigo())` (el verificador de Javadoc rechaza la palabra en mayúsculas) | — |
+| Q7-25 | — (encontrado) | CU-31, CU-32 | `PresentadorReservasClub.vincular` (redefinido) | El presentador es de UI: desde la segunda visita a P-22 (por ejemplo al volver de P-23) los combos de deporte y cancha quedaban vacíos | Al vincular una vista nueva olvida el último filtro y vuelve a llenar los combos | — |
+
+No implementadas: **P-52** (ruta del simulador solo en modo SIMULADA) queda pendiente de una decisión de diseño; ver
+la pregunta abierta abajo. P-01, P-02, P-04 a P-13, P-15 a P-20, P-23, P-25, P-26, P-28, P-31, P-33, P-34,
+P-36 a P-38, P-41, P-42, P-44, P-45, P-54, P-55, P-57 a P-62 y P-64 a P-66, P-68 y P-69 solo cambian documentos.
+
+### Estado de las listas «A decidir» y «Defectos NO corregidos» de la primera ronda
+
+Todas se resolvieron con `PREGUNTAS_7.0.md` (MODELO §12.2) o con la segunda ronda tipo 5: las que cambian el código
+están en las tablas X7 y Q7 (P-14, P-21, P-22, P-24, P-27, P-29, P-32, P-35, P-43, P-53, P-67 y los tipo 5 de
+02D_7.0/07A_7.0); el resto se resolvió documentando lo que hace el código (lo aplican las sesiones de cada
+documento). Siguen sin implementar en el código, por decisión documentada en PREGUNTAS: los elementos de P-05/P-24
+(P-15), el diálogo «Cambiar titular» con combo (P-16), el historial de reservas en P-08 (P-13), la grilla horario ×
+cancha de P-19 (P-43), la fecha de cancelación en `Reserva` (P-28) y los detalles de P-45.
+
+### Preguntas abiertas para el usuario (no se cambió el código)
+
+- **P-52, ruta del simulador solo en modo SIMULADA.** El modo es un dato de la base (`ConfiguracionPasarela.modo`,
+  se cambia en P-31) y la ruta se registra al iniciar Vaadin. Hacerlo exige: una lectura del modo sin permiso al
+  iniciar, un evento nuevo (por ejemplo `ModoPasarelaCambiadoEvento`, después del commit) que `pagos.ui` escuche
+  para registrar o quitar la ruta en caliente, y conservar el `VaadinContext`; además el registro de rutas es por
+  JVM y el modo por base. Alternativa más simple: dejar la ruta registrada y que `VistaSimuladorPasarela.beforeEnter`
+  responda «no encontrado» si el modo no es SIMULADA. ¿Cuál?
+- **P-35, texto del ícono de P-14.** El literal del 07A muestra al usuario los códigos «(CU-01 o CU-14)». ¿Se dejan?
+- **Q7-17 (P-21).** Con más de una cuota vencida se muestra la vencida más reciente; nada lo especifica.
+- **Q7-12 (P-48) y Q7-13 (P-49)** agregan dos cosas que la recomendación no pide: releer el pago con bloqueo antes
+  de vencerlo y rechazar estrategias con tipo repetido. Se dejaron por seguridad; avisar si se prefiere quitarlas.
+- **Posible defecto no verificado:** `PresentadorEstadoCuenta` navega con `navegarA("pagos?periodo=" + periodo)` y
+  `VistaBase.navegarA` usa `UI.navigate(String)`; según la sesión de reservas, en Vaadin 24.9 ese método no
+  interpreta la consulta (por eso Q7-19 usa `QueryParameters`). La auditoría de CU-05 había dicho que `?periodo` se
+  respeta. No se probó en la app.
+
+### Listas de la primera ronda (histórico; ver «Estado de las listas» arriba)
+
+#### A decidir (primera ronda)
 
 Diferencias entre 07A/02D y el código donde no está claro que el código esté mal. El detalle con líneas está en la
 nota `impl7_auditoria_tipo5.md` de la carpeta compartida.
@@ -414,7 +516,7 @@ nota `impl7_auditoria_tipo5.md` de la carpeta compartida.
 - CU-36: un conflicto muestra el mensaje genérico en lugar de «La cuota ya fue pagada»; «Volver» de P-29 va a P-28 (07A se contradice).
 - CU-38: los totales están debajo de la grilla, no como fila en negrita.
 
-### Defectos encontrados y NO corregidos (agregan elementos de pantalla; los decide el usuario)
+#### Defectos encontrados y NO corregidos (agregan elementos de pantalla; los decide el usuario)
 
 - CU-04 P-08: pestaña «Pagos» y enlace «Volver al listado».
 - CU-05 P-24: pestaña «Mis reservas» y texto «El titular del grupo es …».

@@ -1,6 +1,6 @@
 # Propuesta 7.0: romper el ciclo de dominio cuotas → pagos → socios → grupos → cuotas
 
-Estado: **propuesta, NO implementada**. La decide el usuario (MODELO §12 punto 2). Rama `implementacion-7.0`.
+Estado: **implementada la opción A (C1 + S1)**, elegida por el usuario (MODELO §12.1). Cambios: tabla D7 de `docs/CAMBIOS_AL_DISENO.md`. El grafo de dominio queda sin ciclos (`ArquitecturaCapasTest`, `herramientas/grafo_dominio.py`). Rama `implementacion-7.0`.
 Detalle de todas las dependencias con archivo y línea: nota `impl7_dependencias_dominio.md` de la carpeta de notas
 compartida de las sesiones.
 
