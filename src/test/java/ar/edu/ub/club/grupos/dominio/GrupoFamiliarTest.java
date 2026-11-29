@@ -86,7 +86,8 @@ class GrupoFamiliarTest {
     }
 
     /**
-     * Agregar un integrante lo incorpora y le asigna el grupo (asociación en ambos sentidos).
+     * Agregar un integrante lo incorpora y le asigna el identificador del grupo (cambio 7.0: el socio guarda solo
+     * el identificador).
      *
      * <p>Casos de uso: CU-07
      */
@@ -95,7 +96,7 @@ class GrupoFamiliarTest {
         Socio nuevo = socio(20L, "Dario", EstadoCuenta.ACTIVA, menor);
         grupo.agregarIntegrante(nuevo);
         assertTrue(grupo.getIntegrantes().contains(nuevo));
-        assertSame(grupo, nuevo.getGrupoFamiliar());
+        assertEquals(grupo.getId(), nuevo.getIdGrupoFamiliar());
     }
 
     /**

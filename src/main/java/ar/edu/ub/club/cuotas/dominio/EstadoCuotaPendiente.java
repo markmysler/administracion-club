@@ -1,6 +1,5 @@
 package ar.edu.ub.club.cuotas.dominio;
 
-import ar.edu.ub.club.pagos.dominio.Pago;
 import java.time.LocalDate;
 
 /**
@@ -25,10 +24,9 @@ public class EstadoCuotaPendiente extends EstadoCuota {
      *
      * <p>Casos de uso: CU-35, CU-36; tareas programadas: emisión mensual de cuotas (aplicación del saldo a favor)
      * @param cuota Contexto del patrón State.
-     * @param pago Pago aprobado.
      */
     @Override
-    public void registrarPagoAprobado(Cuota cuota, Pago pago) {
+    public void registrarPagoAprobado(Cuota cuota) {
         cuota.cambiarEstado(EstadoCuotaPagada.INSTANCIA);
     }
 

@@ -1,5 +1,8 @@
 package ar.edu.ub.club.socios.ui;
 
+import java.util.Set;
+import java.util.List;
+import ar.edu.ub.club.socios.dominio.Socio;
 import ar.edu.ub.club.accesos.dominio.EstadoCuenta;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
 import ar.edu.ub.club.socios.aplicacion.CriterioBusquedaSocio;
@@ -58,7 +61,11 @@ public class PresentadorListadoSocios extends PresentadorBase<PantallaListadoSoc
      */
     public void alBuscar(CriterioBusquedaSocio criterio) {
         ultimoCriterio = criterio;
-        consultar(() -> servicioSocios.buscarSocios(criterio).stream().map(FilaSocio::desde).toList())
+        consultar(() -> {
+            List<Socio> socios = servicioSocios.buscarSocios(criterio);
+            Set<Long> titulares = servicioSocios.titularesEntre(socios);
+            return socios.stream().map(s -> FilaSocio.desde(s, titulares.contains(s.getId()))).toList();
+        })
                 .ifPresent(filas -> {
                     pantalla.mostrarSocios(filas);
                     if (filas.isEmpty()) {

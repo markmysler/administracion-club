@@ -1,6 +1,5 @@
 package ar.edu.ub.club.cuotas.dominio;
 
-import ar.edu.ub.club.pagos.dominio.Pago;
 
 /**
  * Estado de la cuota impaga cuya fecha de vencimiento ya pasó (lo asigna la tarea del día 11). Mientras el grupo
@@ -24,10 +23,9 @@ public class EstadoCuotaVencida extends EstadoCuota {
      *
      * <p>Casos de uso: CU-35, CU-36; tareas programadas: emisión mensual de cuotas (aplicación del saldo a favor)
      * @param cuota Contexto del patrón State.
-     * @param pago Pago aprobado.
      */
     @Override
-    public void registrarPagoAprobado(Cuota cuota, Pago pago) {
+    public void registrarPagoAprobado(Cuota cuota) {
         cuota.cambiarEstado(EstadoCuotaPagada.INSTANCIA);
     }
 

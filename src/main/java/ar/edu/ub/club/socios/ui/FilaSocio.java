@@ -1,6 +1,5 @@
 package ar.edu.ub.club.socios.ui;
 
-import ar.edu.ub.club.grupos.dominio.GrupoFamiliar;
 import ar.edu.ub.club.socios.dominio.Socio;
 
 /**
@@ -23,16 +22,29 @@ import ar.edu.ub.club.socios.dominio.Socio;
 public record FilaSocio(Long id, String dni, String apellido, String nombre, String categoria, String estado, Long idGrupo, boolean esTitular) {
 
     /**
-     * Construye la fila; el grupo vigente y la titularidad se toman de {@code socio.grupoFamiliar}.
+     * Construye la fila sin la marca de titular (las búsquedas de P-11 y P-19 no la muestran); el grupo vigente se
+     * toma de {@code socio.getIdGrupoFamiliar()}.
      *
-     * <p>Casos de uso: CU-04, CU-07, CU-10
+     * <p>Casos de uso: CU-07, CU-10, CU-28
      * @param socio socio
      * @return fila
      */
     public static FilaSocio desde(Socio socio) {
-        GrupoFamiliar grupo = socio.getGrupoFamiliar();
+        return desde(socio, false);
+    }
+
+    /**
+     * Construye la fila con la marca de titular que calculó la fachada ({@code ServicioSocios.titularesEntre}).
+     * Cambio 7.0 (opción A, S1): la titularidad ya no se navega desde el socio.
+     *
+     * <p>Casos de uso: CU-02, CU-04
+     * @param socio socio
+     * @param esTitular si es el titular de su grupo
+     * @return fila
+     */
+    public static FilaSocio desde(Socio socio, boolean esTitular) {
         return new FilaSocio(socio.getId(), socio.getDni(), socio.getApellido(), socio.getNombre(),
                 socio.getCategoria() == null ? "" : socio.getCategoria().getNombre(), socio.getEstado().name(),
-                grupo == null ? null : grupo.getId(), grupo != null && grupo.esTitular(socio));
+                socio.getIdGrupoFamiliar(), esTitular);
     }
 }

@@ -84,7 +84,8 @@ public class ServicioGruposFamiliares {
         controlAcceso.verificar(usuario, Permiso.GESTIONAR_GRUPOS);
         Socio socio = fachadaPersistencia.get(idSocio, Socio.class);
         GrupoFamiliar origen = fachadaPersistencia.buscarUno(new GrupoVigenteDeSocio(idSocio))
-                .orElse(socio.getGrupoFamiliar());
+                .orElseGet(() -> socio.getIdGrupoFamiliar() == null ? null
+                        : fachadaPersistencia.get(socio.getIdGrupoFamiliar(), GrupoFamiliar.class));
         GrupoFamiliar destino = fachadaPersistencia.get(idGrupoDestino, GrupoFamiliar.class);
         if (!socio.estaActiva()) {
             throw new ErrorNegocio("El socio no está activo.");

@@ -33,9 +33,11 @@ import ar.edu.ub.club.socios.persistencia.SociosPorCriterio;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -307,6 +309,33 @@ public class ServicioSocios {
     }
 
     /**
+     * Identificadores de los socios de la lista que son titulares de su grupo: obtiene cada grupo por
+     * {@code socio.getIdGrupoFamiliar()} ({@code get(id, GrupoFamiliar)}, una vez por grupo gracias al mapa de
+     * identidad) y pregunta {@code grupo.esTitular(socio)}. Reemplaza la navegación {@code socio.grupoFamiliar} que
+     * usaba la columna «Titular» de P-06.
+     *
+     * <p>Agregado en la versión 7.0 (opción A, S1).
+     *
+     * <p>Permiso: {@code GESTIONAR_SOCIOS}.
+     *
+     * <p>Casos de uso: CU-02, CU-04
+     * @param socios socios ya buscados
+     * @return identificadores de los titulares
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> titularesEntre(List<Socio> socios) {
+        controlAcceso.verificar(usuarioActual.obtener(), Permiso.GESTIONAR_SOCIOS);
+        Set<Long> titulares = new HashSet<>();
+        for (Socio socio : socios) {
+            if (socio.getIdGrupoFamiliar() != null && fachadaPersistencia
+                    .get(socio.getIdGrupoFamiliar(), GrupoFamiliar.class).esTitular(socio)) {
+                titulares.add(socio.getId());
+            }
+        }
+        return titulares;
+    }
+
+    /**
      * Arma el perfil del socio autenticado: datos, grupo con sus integrantes, cuota vigente (la última emitida) y
      * próximas reservas. Los comprobantes y los movimientos de saldo los consulta el presentador con las
      * fachadas de pagos y cuotas.
@@ -447,7 +476,8 @@ public class ServicioSocios {
      */
     private GrupoFamiliar grupoDe(Socio socio) {
         return fachadaPersistencia.buscarUno(new GrupoVigenteDeSocio(socio.getId()))
-                .orElse(socio.getGrupoFamiliar());
+                .orElseGet(() -> socio.getIdGrupoFamiliar() == null ? null
+                        : fachadaPersistencia.get(socio.getIdGrupoFamiliar(), GrupoFamiliar.class));
     }
 
     /**

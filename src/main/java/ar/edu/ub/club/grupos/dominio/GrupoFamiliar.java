@@ -72,8 +72,9 @@ public class GrupoFamiliar extends EntidadPersistente {
 
     /**
      * Incorpora un socio activo como integrante no titular (RN-05) y le asigna este grupo como su grupo vigente
-     * ({@code socio.asignarGrupoFamiliar(this)}), de modo que {@code BrokerGrupoFamiliar.guardarPartes} actualice
-     * {@code socio.grupo_familiar_id}.
+     * ({@code socio.asignarGrupoFamiliar(getId())}), de modo que {@code BrokerGrupoFamiliar.guardarPartes} actualice
+     * {@code socio.grupo_familiar_id}. Cambio 7.0 (opción A, S1): el socio recibe el identificador, no el grupo; si
+     * el grupo es nuevo y todavía no tiene identificador, lo asigna {@code guardarPartes} al insertarlo.
      *
      * <p>Casos de uso: CU-01, CU-07, CU-09
      * @param socio Socio.
@@ -87,7 +88,7 @@ public class GrupoFamiliar extends EntidadPersistente {
             throw new ErrorNegocio("El socio ya integra este grupo familiar.");
         }
         integrantes.add(socio);
-        socio.asignarGrupoFamiliar(this);
+        socio.asignarGrupoFamiliar(getId());
     }
 
     /**

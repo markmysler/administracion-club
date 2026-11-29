@@ -46,7 +46,7 @@ public class RegistradorPagoConSaldo {
 
     /**
      * {@code procesadorConSaldo.registrar(cuota, datos)} crea el {@code PagoConSaldo} aprobado, {@code
-     * cuota.registrarPagoAprobado(pago)} deja la cuota PAGADA y {@code generadorComprobante.generar(pago)} emite el
+     * cuota.registrarPagoAprobado()} deja la cuota PAGADA y {@code generadorComprobante.generar(pago)} emite el
      * comprobante (sec_tmp_emision_p2).
      *
      * <p>Casos de uso: CU-35; tareas programadas: emisión mensual de cuotas (aplicación del saldo a favor)
@@ -57,7 +57,7 @@ public class RegistradorPagoConSaldo {
         Cuota cuota = fachadaPersistencia.get(evento.getIdCuota(), Cuota.class);
         Pago pago = procesadorConSaldo.registrar(cuota,
                 new DatosPago(evento.getImporte(), evento.getFechaHora(), null, null, null));
-        cuota.registrarPagoAprobado(pago);
+        cuota.registrarPagoAprobado();
         fachadaPersistencia.put(cuota);
         generadorComprobante.generar(pago);
     }

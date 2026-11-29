@@ -5,7 +5,6 @@ import ar.edu.ub.club.accesos.dominio.Usuario;
 import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
-import ar.edu.ub.club.grupos.dominio.GrupoFamiliar;
 import ar.edu.ub.club.socios.aplicacion.DatosSocio;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -74,8 +73,12 @@ public class Socio extends Usuario {
     /** Categoría vigente. */
     private CategoriaSocio categoria;
 
-    /** Grupo vigente. */
-    private GrupoFamiliar grupoFamiliar;
+    /**
+     * Identificador del grupo familiar vigente. Cambio 7.0 (MODELO §12, opción A, S1): el socio guarda solo el
+     * identificador y la asociación queda unidireccional {@code GrupoFamiliar → Socio}; el grupo de un socio se
+     * obtiene con el objeto consulta {@code GrupoVigenteDeSocio}. Así el dominio de socios no depende del de grupos.
+     */
+    private Long idGrupoFamiliar;
 
     /**
      * Crea el socio del alta (CU-01) como cuenta activa de tipo Socio (CU-16) con la clave ya codificada; el
@@ -167,16 +170,17 @@ public class Socio extends Usuario {
     }
 
     /**
-     * Asigna el grupo familiar vigente del socio. Lo llama {@code GrupoFamiliar.agregarIntegrante} para que la
-     * asociación quede navegable en ambos sentidos y {@code BrokerSocio} guarde {@code socio.grupo_familiar_id}.
+     * Asigna el identificador del grupo familiar vigente del socio, que {@code BrokerSocio} guarda en
+     * {@code socio.grupo_familiar_id}. Lo llaman {@code GrupoFamiliar.agregarIntegrante} y, en el alta de un grupo
+     * nuevo (cuando el grupo todavía no tenía identificador), {@code BrokerGrupoFamiliar.guardarPartes}.
      *
-     * <p>Agregado en la implementación: el diseño no tenía un modo de cambiar el grupo del socio fuera del broker.
+     * <p>Cambio 7.0: recibe el identificador y no el {@code GrupoFamiliar} (opción A, S1).
      *
      * <p>Casos de uso: CU-01, CU-07, CU-09
-     * @param grupo nuevo grupo vigente
+     * @param idGrupo identificador del nuevo grupo vigente
      */
-    public void asignarGrupoFamiliar(GrupoFamiliar grupo) {
-        this.grupoFamiliar = grupo;
+    public void asignarGrupoFamiliar(Long idGrupo) {
+        this.idGrupoFamiliar = idGrupo;
     }
 
     /**
@@ -217,16 +221,17 @@ public class Socio extends Usuario {
     }
 
     /**
-     * Entrega la categoría y el grupo familiar resueltos por {@code BrokerSocio.cargarAsociaciones} con
-     * {@code fachada().get(...)} (estereotipo «persistencia»).
+     * Entrega la categoría resuelta por {@code BrokerSocio.cargarAsociaciones} con {@code fachada().get(...)} y el
+     * identificador del grupo familiar leído de la fila (estereotipo «persistencia»; cambio 7.0: el grupo ya no se
+     * materializa).
      *
      * <p>Casos de uso: todos
      * @param categoria categoría vigente
-     * @param grupoFamiliar grupo vigente
+     * @param idGrupoFamiliar identificador del grupo vigente
      */
-    public void restaurarAsociaciones(CategoriaSocio categoria, GrupoFamiliar grupoFamiliar) {
+    public void restaurarAsociaciones(CategoriaSocio categoria, Long idGrupoFamiliar) {
         this.categoria = categoria;
-        this.grupoFamiliar = grupoFamiliar;
+        this.idGrupoFamiliar = idGrupoFamiliar;
     }
 
     /**
@@ -368,12 +373,12 @@ public class Socio extends Usuario {
     }
 
     /**
-     * Devuelve {@code grupoFamiliar}: Grupo vigente.
+     * Devuelve {@code idGrupoFamiliar}: identificador del grupo vigente (cambio 7.0: antes {@code getGrupoFamiliar}).
      *
      * <p>Casos de uso: todos
      * @return el valor del atributo
      */
-    public GrupoFamiliar getGrupoFamiliar() {
-        return grupoFamiliar;
+    public Long getIdGrupoFamiliar() {
+        return idGrupoFamiliar;
     }
 }

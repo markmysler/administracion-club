@@ -288,7 +288,7 @@ public class ServicioPagos {
      * Consulta {@code pasarela.obtenerResultado(idPagoPasarela)} y busca el pago por referencia externa con bloqueo
      * de fila; {@code pago.registrarRespuestaPasarela(resultado)}. Si el pago ya está APROBADO, RECHAZADO o
      * ACREDITADO termina sin cambios (idempotencia). Si está Pendiente o VENCIDO y la pasarela informa aprobado: con
-     * {@code cuota.admitePago()}, {@code aprobar(ahora)}, {@code cuota.registrarPagoAprobado(pago)} y comprobante;
+     * {@code cuota.admitePago()}, {@code aprobar(ahora)}, {@code cuota.registrarPagoAprobado()} y comprobante;
      * con la cuota ya pagada, {@code acreditar(ahora)}, {@code servicioCuotas.registrarCredito(idGrupo, importe,
      * idPago)} y constancia de acreditación (RN-21). Si informa rechazado: {@code rechazar(motivo)} (solo desde
      * Pendiente). Ningún pago cobrado queda sin registrar. Un pago desconocido o con importe distinto se audita
@@ -389,7 +389,7 @@ public class ServicioPagos {
             }
             throw ex;
         }
-        cuota.registrarPagoAprobado(pago);
+        cuota.registrarPagoAprobado();
         fachadaPersistencia.put(cuota);
         generadorComprobante.generar(pago);
         servicioAuditoria.registrar(admin, "PAGO", "Pago", pago.getId(),
@@ -503,7 +503,7 @@ public class ServicioPagos {
             if (cuota.admitePago()) {
                 pago.aprobar(ahora);
                 fachadaPersistencia.put(pago);
-                cuota.registrarPagoAprobado(pago);
+                cuota.registrarPagoAprobado();
                 fachadaPersistencia.put(cuota);
                 generadorComprobante.generar(pago);
                 servicioAuditoria.registrar(null, "PAGO_APROBADO", "Pago", pago.getId(),
