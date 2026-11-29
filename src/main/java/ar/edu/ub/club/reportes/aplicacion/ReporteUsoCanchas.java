@@ -42,6 +42,17 @@ public class ReporteUsoCanchas extends Reporte {
     }
 
     /**
+     * Tipo del reporte: uso de canchas.
+     *
+     * <p>Casos de uso: CU-38
+     * @return {@code TipoReporte.USO_CANCHAS}
+     */
+    @Override
+    public TipoReporte tipo() {
+        return TipoReporte.USO_CANCHAS;
+    }
+
+    /**
      * Paso 5 de CU-38: {@code consultas.usoCanchas(filtro)}.
      *
      * <p>Casos de uso: CU-38

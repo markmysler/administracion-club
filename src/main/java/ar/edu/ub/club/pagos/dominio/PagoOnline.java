@@ -2,7 +2,6 @@ package ar.edu.ub.club.pagos.dominio;
 
 import ar.edu.ub.club.compartido.dominio.Dinero;
 import ar.edu.ub.club.cuotas.dominio.Cuota;
-import ar.edu.ub.club.pagos.integracion.ResultadoPasarela;
 import ar.edu.ub.club.socios.dominio.Socio;
 import java.time.LocalDateTime;
 import java.util.UUID;

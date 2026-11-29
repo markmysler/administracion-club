@@ -51,6 +51,17 @@ public class ExportadorPdf implements ExportadorReporte {
     }
 
     /**
+     * Formato de la estrategia: PDF.
+     *
+     * <p>Casos de uso: CU-38, CU-39
+     * @return {@code FormatoExportacion.PDF}
+     */
+    @Override
+    public FormatoExportacion formato() {
+        return FormatoExportacion.PDF;
+    }
+
+    /**
      * Arma el documento PDF del reporte (paso 9 de CU-38, paso 10 de CU-39).
      *
      * <p>Casos de uso: CU-38, CU-39

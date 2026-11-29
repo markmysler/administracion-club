@@ -3,6 +3,7 @@ package ar.edu.ub.club.pagos.integracion;
 import ar.edu.ub.club.compartido.dominio.Dinero;
 import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.pagos.dominio.ConfiguracionPasarela;
+import ar.edu.ub.club.pagos.dominio.ResultadoPasarela;
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;

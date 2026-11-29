@@ -27,10 +27,10 @@ import ar.edu.ub.club.pagos.dominio.Pago;
 import ar.edu.ub.club.pagos.dominio.PagoOnline;
 import ar.edu.ub.club.pagos.dominio.ProcesadorPagoManual;
 import ar.edu.ub.club.pagos.dominio.ProcesadorPagoOnline;
+import ar.edu.ub.club.pagos.dominio.ResultadoPasarela;
 import ar.edu.ub.club.pagos.integracion.IntencionPago;
 import ar.edu.ub.club.pagos.integracion.MercadoPagoAdapter;
 import ar.edu.ub.club.pagos.integracion.PasarelaPago;
-import ar.edu.ub.club.pagos.integracion.ResultadoPasarela;
 import ar.edu.ub.club.pagos.integracion.SolicitudPagoOnline;
 import ar.edu.ub.club.pagos.persistencia.MedioPagoPorNombre;
 import ar.edu.ub.club.pagos.persistencia.MediosPago;
@@ -49,7 +49,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Fachada del módulo pagos. Usa Factory Method ({@code ProcesadorPagoOnline}, {@code ProcesadorPagoManual};
@@ -75,6 +77,12 @@ public class ServicioPagos {
 
     /** Validez de la intención de pago (RN-22). */
     private static final long HORAS_VIGENCIA_INTENCION = 24;
+
+    /**
+     * Mensaje de la cuota ya pagada (CU-35 FA5, CU-36 FA7 y FA8); también lo muestra P-30 ante un pago simultáneo de
+     * la misma cuota ({@code PresentadorPagoManual.alConflicto}).
+     */
+    public static final String MENSAJE_CUOTA_PAGADA = "La cuota ya fue pagada.";
 
     /** Motivo del vencimiento de un pago online pendiente (RN-22). */
     static final String MOTIVO_ABANDONADO = "Abandonado";
@@ -116,7 +124,15 @@ public class ServicioPagos {
     private final String urlBase;
 
     /**
-     * Crea la fachada con sus colaboradores (inyección por constructor).
+     * Abre una transacción nueva por pago ({@code PROPAGATION_REQUIRES_NEW}) en {@code vencerPagosPendientes}, como
+     * {@code ServicioReservas.finalizarReservasCumplidas}: una llamada a un método propio no pasa por el proxy de
+     * Spring, por eso se usa una plantilla y no {@code @Transactional(propagation = REQUIRES_NEW)}.
+     */
+    private final TransactionTemplate plantillaTransaccion;
+
+    /**
+     * Crea la fachada con sus colaboradores (inyección por constructor). La plantilla de transacción recibida (la de
+     * Spring Boot) se copia con {@code PROPAGATION_REQUIRES_NEW} para no modificar el bean compartido.
      *
      * <p>Casos de uso: CU-34, CU-35, CU-36, CU-37
      * @param fachadaPersistencia fachada de persistencia
@@ -131,12 +147,13 @@ public class ServicioPagos {
      * @param reloj reloj del club
      * @param usuarioActual cuenta de la sesión
      * @param urlBase URL pública del sistema
+     * @param plantillaTransaccion plantilla de transacción de Spring
      */
     public ServicioPagos(FachadaPersistencia fachadaPersistencia, PasarelaPago pasarela, MercadoPagoAdapter pasarelaMercadoPago,
             ProcesadorPagoOnline procesadorOnline, ProcesadorPagoManual procesadorManual,
             GeneradorComprobante generadorComprobante, ServicioCuotas servicioCuotas, ControlAcceso controlAcceso,
             ServicioAuditoria servicioAuditoria, Reloj reloj, UsuarioActual usuarioActual,
-            @Value("${club.url-base:http://localhost:8080}") String urlBase) {
+            @Value("${club.url-base:http://localhost:8080}") String urlBase, TransactionTemplate plantillaTransaccion) {
         this.fachadaPersistencia = fachadaPersistencia;
         this.pasarela = pasarela;
         this.pasarelaMercadoPago = pasarelaMercadoPago;
@@ -149,23 +166,23 @@ public class ServicioPagos {
         this.reloj = reloj;
         this.usuarioActual = usuarioActual;
         this.urlBase = urlBase.endsWith("/") ? urlBase.substring(0, urlBase.length() - 1) : urlBase;
+        TransactionTemplate nueva = new TransactionTemplate(plantillaTransaccion.getTransactionManager());
+        nueva.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.plantillaTransaccion = nueva;
     }
 
     /**
      * Devuelve medios y configuración de la pasarela ({@code buscar(MediosPago())} y {@code
      * get(ConfiguracionPasarela.ID_UNICO, ...)}, sec_cu34_p1).
      *
-     * <p>Permiso: {@code CONFIGURAR_PAGOS} o {@code REGISTRAR_PAGO_MANUAL}.
+     * <p>Permiso: {@code CONFIGURAR_PAGOS} (CU-36 usa {@code listarMediosHabilitados}).
      *
-     * <p>Casos de uso: CU-34, CU-36
+     * <p>Casos de uso: CU-34
      * @return {@code ConfiguracionPagos}.
      */
     @Transactional(readOnly = true)
     public ConfiguracionPagos consultarMediosYPasarela() {
-        Usuario usuario = usuarioActual.obtener();
-        if (!controlAcceso.tienePermiso(usuario, Permiso.REGISTRAR_PAGO_MANUAL)) {
-            controlAcceso.verificar(usuario, Permiso.CONFIGURAR_PAGOS);
-        }
+        controlAcceso.verificar(usuarioActual.obtener(), Permiso.CONFIGURAR_PAGOS);
         List<MedioPago> medios = fachadaPersistencia.buscar(new MediosPago());
         ConfiguracionPasarela c = fachadaPersistencia.get(ConfiguracionPasarela.ID_UNICO, ConfiguracionPasarela.class);
         return new ConfiguracionPagos(medios, c);
@@ -263,7 +280,7 @@ public class ServicioPagos {
             throw new AccesoDenegadoException("Solo el titular del grupo puede pagar sus cuotas online");
         }
         if (!cuota.admitePago()) {
-            throw new ErrorNegocio("La cuota ya fue pagada.");
+            throw new ErrorNegocio(MENSAJE_CUOTA_PAGADA);
         }
         LocalDateTime ahora = reloj.ahora();
         PagoOnline pago = (PagoOnline) procesadorOnline.registrar(cuota,
@@ -351,7 +368,8 @@ public class ServicioPagos {
 
     /**
      * Si otro pago aprobado de la misma cuota se guardó entretanto, el índice único parcial de la base lo rechaza y
-     * se traduce a {@code ErrorNegocio("La cuota ya fue pagada")} (CU-36 FA8). Verifica medio habilitado, {@code
+     * se traduce a {@code ErrorNegocio("La cuota ya fue pagada.")} (CU-36 FA8, flujo Pago simultáneo de la misma
+     * cuota), el mismo texto que FA7; P-30 lo muestra como cualquier {@code ErrorNegocio}. Verifica medio habilitado, {@code
      * admitePago()} e importe igual a {@code importeAPagar} (sin pagos parciales); {@code
      * procesadorManual.registrar} crea el {@code PagoManual} aprobado con la fecha actual; registra el pago en la
      * cuota, genera el comprobante y audita (sec_cu36_p3).
@@ -378,14 +396,14 @@ public class ServicioPagos {
                     + cuota.importeAPagar().getMonto().toPlainString() + "); no se admiten pagos parciales.");
         }
         if (!cuota.admitePago()) {
-            throw new ErrorNegocio("La cuota ya fue pagada.");
+            throw new ErrorNegocio(MENSAJE_CUOTA_PAGADA);
         }
         Pago pago;
         try {
             pago = procesadorManual.registrar(cuota, new DatosPago(importe, reloj.ahora(), medio, admin, null));
         } catch (IllegalStateException ex) {
             if (esViolacionUnica(ex)) {
-                throw new ErrorNegocio("La cuota ya fue pagada.");
+                throw new ErrorNegocio(MENSAJE_CUOTA_PAGADA);
             }
             throw ex;
         }
@@ -430,7 +448,7 @@ public class ServicioPagos {
 
     /**
      * Devuelve el comprobante si la cuenta tiene acceso: el administrador cualquiera; el socio solo los de su grupo
-     * (RN-20, FA3).
+     * (RN-20, FA3). Verifica el permiso antes de leer el comprobante.
      *
      * <p>Permiso: {@code CONSULTAR_PAGOS_CLUB} o {@code CONSULTAR_PAGOS_PROPIOS}.
      *
@@ -438,15 +456,18 @@ public class ServicioPagos {
      * @param usuario Cuenta de la sesión.
      * @param idComprobante Comprobante.
      * @return {@code Comprobante}.
-     * @throws AccesoDenegadoException si el comprobante es de otro grupo
+     * @throws AccesoDenegadoException sin ninguno de los dos permisos o si el comprobante es de otro grupo
      */
     @Transactional(readOnly = true)
     public Comprobante obtenerComprobante(Usuario usuario, Long idComprobante) {
+        boolean club = controlAcceso.tienePermiso(usuario, Permiso.CONSULTAR_PAGOS_CLUB);
+        if (!club) {
+            controlAcceso.verificar(usuario, Permiso.CONSULTAR_PAGOS_PROPIOS);
+        }
         Comprobante c = fachadaPersistencia.get(idComprobante, Comprobante.class);
-        if (controlAcceso.tienePermiso(usuario, Permiso.CONSULTAR_PAGOS_CLUB)) {
+        if (club) {
             return c;
         }
-        controlAcceso.verificar(usuario, Permiso.CONSULTAR_PAGOS_PROPIOS);
         GrupoFamiliar grupo = grupoDe(usuario);
         if (grupo == null || !grupo.getId().equals(c.getPago().getCuota().getIdGrupo())) {
             throw new AccesoDenegadoException("El comprobante no pertenece al grupo del socio");
@@ -463,28 +484,62 @@ public class ServicioPagos {
      * final: una aprobación posterior se procesa igual. La cuota admite un nuevo pago. Audita con usuario nulo
      * (sec_tmp_vencer_pagos).
      *
+     * <p>Cada pago se procesa en su propia transacción ({@code plantillaTransaccion}, {@code
+     * PROPAGATION_REQUIRES_NEW}, igual que {@code ServicioReservas.finalizarReservasCumplidas}): un error en un pago
+     * se registra en la bitácora y no revierte los vencimientos ni las aprobaciones de los demás.
+     *
      * <p>Permiso: — (tarea programada).
      *
      * <p>Casos de uso: tareas programadas: vencimiento de pagos online pendientes
      * @param ahora Momento de proceso.
      * @return Cantidad de pagos vencidos.
      */
+    @Transactional(readOnly = true)
     public int vencerPagosPendientes(LocalDateTime ahora) {
         ConfiguracionPasarela config = fachadaPersistencia.get(ConfiguracionPasarela.ID_UNICO, ConfiguracionPasarela.class);
         PasarelaPago activa = pasarelaActiva(config);
         int vencidos = 0;
         for (PagoOnline p : fachadaPersistencia.buscar(new PagosOnlinePendientesAnterioresA(ahora.minusHours(HORAS_VIGENCIA_INTENCION)))) {
-            ResultadoPasarela resultado = consultarSinFallar(activa, p);
-            if (resultado != null && (resultado.esAprobado() || resultado.esRechazado())) {
-                aplicarResultado(p, resultado, ahora);
-            } else {
-                p.vencer(MOTIVO_ABANDONADO);
-                fachadaPersistencia.put(p);
-                servicioAuditoria.registrar(null, "VENCIMIENTO", "Pago", p.getId(), "{\"motivo\": \"" + MOTIVO_ABANDONADO + "\"}");
-                vencidos++;
+            UUID referencia = p.getReferenciaExterna();
+            try {
+                ResultadoPasarela resultado = consultarSinFallar(activa, p);
+                Boolean vencido = plantillaTransaccion.execute(estado -> vencerEnTransaccion(referencia, resultado, ahora));
+                if (Boolean.TRUE.equals(vencido)) {
+                    vencidos++;
+                }
+            } catch (RuntimeException e) {
+                BITACORA.error("No se pudo procesar el vencimiento del pago {}", referencia, e);
             }
         }
         return vencidos;
+    }
+
+    /**
+     * Se ejecuta dentro de {@code plantillaTransaccion.execute(...)}, en una transacción nueva: vuelve a leer el
+     * pago con bloqueo de fila ({@code buscarUno(PagoPorReferenciaExterna(referencia, true))}) y, si sigue Pendiente,
+     * aplica el resultado de la pasarela (aprobado o rechazado) o lo vence con motivo «Abandonado» (RN-22). Si una
+     * notificación lo resolvió entretanto, no hace nada.
+     *
+     * <p>Casos de uso: tareas programadas: vencimiento de pagos online pendientes
+     * @param referencia Referencia externa del pago.
+     * @param resultado Resultado consultado a la pasarela, o null.
+     * @param ahora Momento de proceso.
+     * @return true si el pago quedó VENCIDO
+     */
+    private Boolean vencerEnTransaccion(UUID referencia, ResultadoPasarela resultado, LocalDateTime ahora) {
+        Optional<PagoOnline> encontrado = fachadaPersistencia.buscarUno(new PagoPorReferenciaExterna(referencia, true));
+        if (encontrado.isEmpty() || !(encontrado.get().getEstado() instanceof EstadoPagoPendiente)) {
+            return Boolean.FALSE;
+        }
+        PagoOnline p = encontrado.get();
+        if (resultado != null && (resultado.esAprobado() || resultado.esRechazado())) {
+            aplicarResultado(p, resultado, ahora);
+            return Boolean.FALSE;
+        }
+        p.vencer(MOTIVO_ABANDONADO);
+        fachadaPersistencia.put(p);
+        servicioAuditoria.registrar(null, "VENCIMIENTO", "Pago", p.getId(), "{\"motivo\": \"" + MOTIVO_ABANDONADO + "\"}");
+        return Boolean.TRUE;
     }
 
     /**
