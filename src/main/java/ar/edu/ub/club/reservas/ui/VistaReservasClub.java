@@ -32,13 +32,17 @@ import java.util.List;
  * estado), detalle con notificaciones, acceso a modificar (P-23) y cancelación administrativa con los datos de la
  * reserva y motivo obligatorio ({@code DialogoConfirmacion.pedirMotivo(true)}). No tiene lógica: cada oyente llama a un método del presentador.
  *
- * <p>Ruta: {@code reservas-club}. Permiso: {@code GESTIONAR_RESERVAS_CLUB}.
+ * <p>Ruta: {@code reservas-club} ({@code reservas-club?reserva=id} al volver de P-23 abre el detalle de la reserva
+ * modificada). Permiso: {@code GESTIONAR_RESERVAS_CLUB}.
  *
  * <p>Casos de uso: CU-31, CU-32, CU-33
  */
 @Route(value = "reservas-club", layout = DisposicionPrincipal.class)
 @PageTitle("Reservas del club")
 public class VistaReservasClub extends VistaProtegida implements PantallaReservasClub {
+
+    /** Parámetro de consulta con la reserva cuyo detalle se abre al entrar (CU-32 paso 16). */
+    static final String PARAMETRO_RESERVA = "reserva";
 
     /** Presentador de P-22. */
     private final PresentadorReservasClub presentador;
@@ -94,7 +98,7 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
         reservas.agregarColumna("Estado", FilaReserva::estado);
         reservas.agregarColumnaAccion("Detalle", f -> presentador.alSeleccionar(f.id()));
         reservas.agregarColumnaAccion("Modificar", f -> presentador.alModificar(f.id()), this::confirmada);
-        reservas.agregarColumnaAccion("Cancelar", this::pedirMotivoCancelacion, this::confirmada);
+        reservas.agregarColumnaAccion("Cancelar", this::pedirMotivoCancelacion, FilaReserva::cancelable);
         detalle.setPadding(false);
         getContent().add(new H2("Reservas del club"), filtros, reservas, detalle);
     }
@@ -111,11 +115,13 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
     }
 
     /**
-     * Gancho de {@code VistaProtegida}: carga las reservas del día (CU-31 paso 2).
+     * Gancho de {@code VistaProtegida}: carga las reservas del día (CU-31 paso 2); si llega el parámetro
+     * {@code reserva} (vuelta de P-23), además abre el detalle de esa reserva con {@code
+     * presentador.cargarConDetalle} (CU-32 paso 16).
      *
-     * <p>Casos de uso: CU-31
+     * <p>Casos de uso: CU-31, CU-32
      * @param parametros parámetros de la ruta (no se usan)
-     * @param consulta parámetros de consulta (no se usan)
+     * @param consulta parámetros de consulta ({@code reserva}, opcional)
      */
     @Override
     protected void alEntrar(RouteParameters parametros, QueryParameters consulta) {
@@ -124,7 +130,13 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
         FiltroReservas delDia = new FiltroReservas();
         delDia.setDesde(hoy);
         delDia.setHasta(hoy);
-        presentador.cargar(delDia);
+        Long idReserva = consulta.getParameters().getOrDefault(PARAMETRO_RESERVA, List.of()).stream()
+                .filter(v -> v.matches("\\d{1,18}")).map(Long::valueOf).findFirst().orElse(null);
+        if (idReserva == null) {
+            presentador.cargar(delDia);
+        } else {
+            presentador.cargarConDetalle(delDia, idReserva);
+        }
     }
 
     /**
@@ -173,7 +185,7 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
 
     /**
      * Muestra quién registró o canceló, el motivo y el estado de las notificaciones; si está confirmada, ofrece
-     * Modificar (CU-32) y Cancelar (CU-33).
+     * Modificar (CU-32) y, si además el turno no comenzó ({@code d.cancelable()}), Cancelar (CU-33).
      *
      * <p>Casos de uso: CU-31
      * @param d detalle de la reserva
@@ -194,9 +206,13 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
         }
         if ("CONFIRMADA".equals(d.estado())) {
             Button modificar = new Button("Modificar", e -> presentador.alModificar(d.id()));
-            Button cancelar = new Button("Cancelar", e -> pedirMotivoCancelacion(d.aFila()));
-            cancelar.addThemeVariants(ButtonVariant.LUMO_ERROR);
-            detalle.add(new HorizontalLayout(modificar, cancelar));
+            HorizontalLayout acciones = new HorizontalLayout(modificar);
+            if (d.cancelable()) {
+                Button cancelar = new Button("Cancelar", e -> pedirMotivoCancelacion(d.aFila()));
+                cancelar.addThemeVariants(ButtonVariant.LUMO_ERROR);
+                acciones.add(cancelar);
+            }
+            detalle.add(acciones);
         }
     }
 
@@ -221,10 +237,10 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
     }
 
     /**
-     * Indica si la fila es de una reserva CONFIRMADA: solo en ellas se ofrecen «Modificar» y «Cancelar» por fila
-     * (CU-32, CU-33 flujo Reserva no vigente).
+     * Indica si la fila es de una reserva CONFIRMADA: solo en ellas se ofrece «Modificar» por fila (CU-32); «Cancelar»
+     * se ofrece según {@code FilaReserva.cancelable}, que además exige que el turno no haya comenzado (CU-33).
      *
-     * <p>Casos de uso: CU-31, CU-32, CU-33
+     * <p>Casos de uso: CU-31, CU-32
      * @param fila fila de la grilla
      * @return true si su estado es CONFIRMADA
      */

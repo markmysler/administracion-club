@@ -2,6 +2,7 @@ package ar.edu.ub.club.reservas.ui;
 
 import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.excepciones.ConcurrenciaException;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
@@ -13,10 +14,12 @@ import ar.edu.ub.club.socios.aplicacion.SocioActual;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * Presentador de la pantalla P-21 (MVP, Vista Pasiva): reservas propias vigentes e históricas con acción de
- * cancelar dentro del plazo. Compone el detalle con dos fachadas (reservas y notificaciones), porque reservas no
+ * cancelar dentro del plazo; con el reloj del club marca en el modelo de vista si el turno todavía no comenzó, para
+ * que la vista ofrezca «Cancelar» solo en ese caso (guarda de la máquina de estados de {@code Reserva}). Compone el detalle con dos fachadas (reservas y notificaciones), porque reservas no
  * depende de notificaciones (sec_cu29, sec_cu30_p1).
  *
  * <p>Casos de uso: CU-29, CU-30
@@ -40,6 +43,9 @@ public class PresentadorMisReservas extends PresentadorBase<PantallaMisReservas>
     /** Cuenta de la sesión. */
     private final UsuarioActual usuarioActual;
 
+    /** Fecha y hora actual del club (si el turno ya comenzó). */
+    private final Reloj reloj;
+
     /** Último filtro usado, para recargar después de cancelar o de un conflicto. */
     private FiltroReservas ultimoFiltro;
 
@@ -61,14 +67,17 @@ public class PresentadorMisReservas extends PresentadorBase<PantallaMisReservas>
      * @param servicioAgenda fachada de agenda
      * @param socioActual socio de la sesión
      * @param usuarioActual cuenta de la sesión
+     * @param reloj fecha y hora actual del club
      */
     public PresentadorMisReservas(ServicioReservas servicioReservas, ServicioNotificaciones servicioNotificaciones,
-                                  ServicioAgenda servicioAgenda, SocioActual socioActual, UsuarioActual usuarioActual) {
+                                  ServicioAgenda servicioAgenda, SocioActual socioActual, UsuarioActual usuarioActual,
+                                  Reloj reloj) {
         this.servicioReservas = servicioReservas;
         this.servicioNotificaciones = servicioNotificaciones;
         this.servicioAgenda = servicioAgenda;
         this.socioActual = socioActual;
         this.usuarioActual = usuarioActual;
+        this.reloj = reloj;
     }
 
     /**
@@ -90,7 +99,7 @@ public class PresentadorMisReservas extends PresentadorBase<PantallaMisReservas>
 
     /**
      * {@code ServicioReservas.consultarReservasPropias(socioActual.obtener(), filtro): List<Reserva>} → {@code
-     * FilaReserva.desde(r)}; sin reservas lo informa y sugiere reservar (CU-29 FA1). Un rango de más de 366 días lo
+     * FilaReserva.desde(r, reloj.ahora())}; sin reservas lo informa y sugiere reservar (CU-29 FA1). Un rango de más de 366 días lo
      * rechaza la fachada ({@code FiltroReservas.validar}) y {@code consultar} marca el campo «Hasta».
      *
      * <p>Casos de uso: CU-29, CU-30
@@ -98,9 +107,10 @@ public class PresentadorMisReservas extends PresentadorBase<PantallaMisReservas>
      */
     public void cargar(FiltroReservas filtro) {
         ultimoFiltro = filtro == null ? new FiltroReservas() : filtro;
+        LocalDateTime ahora = reloj.ahora();
         consultar(() -> servicioReservas.consultarReservasPropias(socioActual.obtener(), ultimoFiltro))
                 .ifPresent(reservas -> {
-                    pantalla.mostrarReservas(reservas.stream().map(FilaReserva::desde).toList());
+                    pantalla.mostrarReservas(reservas.stream().map(r -> FilaReserva.desde(r, ahora)).toList());
                     if (reservas.isEmpty()) {
                         pantalla.mostrarMensaje("No tiene reservas en el período. Puede reservar desde «Turnos disponibles».");
                     }
@@ -110,16 +120,16 @@ public class PresentadorMisReservas extends PresentadorBase<PantallaMisReservas>
     /**
      * {@code ServicioReservas.consultarReserva(idReserva)} y {@code
      * ServicioNotificaciones.consultarPorReserva(usuarioActual.obtener(), idReserva)} y {@code
-     * ServicioAgenda.consultarReglas()} → {@code DetalleReserva.desde(r, notificaciones, regla)}.
+     * ServicioAgenda.consultarReglas()} → {@code DetalleReserva.desde(r, notificaciones, regla, reloj.ahora())}.
      *
-     * <p>Casos de uso: CU-29
+     * <p>Casos de uso: CU-29, CU-30
      * @param idReserva reserva elegida
      */
     public void alVerDetalle(Long idReserva) {
         consultar(() -> {
             Reserva r = servicioReservas.consultarReserva(idReserva);
             return DetalleReserva.desde(r, servicioNotificaciones.consultarPorReserva(usuarioActual.obtener(), idReserva),
-                    servicioAgenda.consultarReglas());
+                    servicioAgenda.consultarReglas(), reloj.ahora());
         }).ifPresent(pantalla::mostrarDetalle);
     }
 

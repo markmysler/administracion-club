@@ -2,6 +2,7 @@ package ar.edu.ub.club.reservas.ui;
 
 import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.excepciones.ConcurrenciaException;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
@@ -13,11 +14,15 @@ import ar.edu.ub.club.reservas.aplicacion.ServicioReservas;
 import ar.edu.ub.club.reservas.dominio.Reserva;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
  * Presentador de la pantalla P-22 (MVP, Vista Pasiva): reservas del club con filtros, acceso a modificar y
- * cancelación administrativa con motivo (sec_cu31_p1 a p3, sec_cu32_p1, sec_cu33_p1).
+ * cancelación administrativa con motivo (sec_cu31_p1 a p3, sec_cu32_p1, sec_cu33_p1). Con el reloj del club marca en
+ * el modelo de vista si el turno todavía no comenzó, para que la vista ofrezca «Cancelar» solo en ese caso (guarda de
+ * la máquina de estados de {@code Reserva}); al volver de P-23 muestra el detalle de la reserva modificada (CU-32
+ * paso 16).
  *
  * <p>Casos de uso: CU-31, CU-32, CU-33
  */
@@ -40,6 +45,9 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
     /** Cuenta de la sesión. */
     private final UsuarioActual usuarioActual;
 
+    /** Fecha y hora actual del club (si el turno ya comenzó). */
+    private final Reloj reloj;
+
     /** Último filtro usado ({@code null} hasta la primera carga, que además muestra los filtros). */
     private FiltroReservas ultimoFiltro;
 
@@ -55,20 +63,23 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
      * @param servicioNotificaciones fachada de notificaciones
      * @param servicioAgenda fachada de agenda
      * @param usuarioActual cuenta de la sesión
+     * @param reloj fecha y hora actual del club
      */
     public PresentadorReservasClub(ServicioRecursos servicioRecursos, ServicioReservas servicioReservas,
                                    ServicioNotificaciones servicioNotificaciones, ServicioAgenda servicioAgenda,
-                                   UsuarioActual usuarioActual) {
+                                   UsuarioActual usuarioActual, Reloj reloj) {
         this.servicioRecursos = servicioRecursos;
         this.servicioReservas = servicioReservas;
         this.servicioNotificaciones = servicioNotificaciones;
         this.servicioAgenda = servicioAgenda;
         this.usuarioActual = usuarioActual;
+        this.reloj = reloj;
     }
 
     /**
      * {@code ServicioRecursos.listarDeportes()} y {@code listarCanchas(null)} (filtros de deporte y cancha, primera
-     * vez) y {@code ServicioReservas.consultarReservasClub(filtro): List<Reserva>} → {@code FilaReserva}; sin
+     * vez) y {@code ServicioReservas.consultarReservasClub(filtro): List<Reserva>} → {@code FilaReserva.desde(r,
+     * reloj.ahora())}; sin
      * coincidencias lo informa (CU-31 FA2).
      *
      * <p>Casos de uso: CU-31, CU-33
@@ -81,8 +92,9 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
             alCambiarDeporte(null);
         }
         ultimoFiltro = filtro == null ? new FiltroReservas() : filtro;
+        LocalDateTime ahora = reloj.ahora();
         consultar(() -> servicioReservas.consultarReservasClub(ultimoFiltro)).ifPresent(reservas -> {
-            pantalla.mostrarReservas(reservas.stream().map(FilaReserva::desde).toList());
+            pantalla.mostrarReservas(reservas.stream().map(r -> FilaReserva.desde(r, ahora)).toList());
             if (reservas.isEmpty()) {
                 pantalla.mostrarMensaje("No hay reservas que coincidan con el filtro.");
             }
@@ -116,16 +128,16 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
     /**
      * {@code ServicioReservas.consultarReserva(idReserva)} y {@code
      * ServicioNotificaciones.consultarPorReserva(usuarioActual.obtener(), idReserva)} y {@code
-     * ServicioAgenda.consultarReglas()} → {@code DetalleReserva.desde(r, notificaciones, regla)}.
+     * ServicioAgenda.consultarReglas()} → {@code DetalleReserva.desde(r, notificaciones, regla, reloj.ahora())}.
      *
-     * <p>Casos de uso: CU-31
+     * <p>Casos de uso: CU-31, CU-32, CU-33
      * @param idReserva reserva elegida
      */
     public void alSeleccionar(Long idReserva) {
         consultar(() -> {
             Reserva r = servicioReservas.consultarReserva(idReserva);
             return DetalleReserva.desde(r, servicioNotificaciones.consultarPorReserva(usuarioActual.obtener(), idReserva),
-                    servicioAgenda.consultarReglas());
+                    servicioAgenda.consultarReglas(), reloj.ahora());
         }).ifPresent(pantalla::mostrarDetalle);
     }
 
@@ -158,14 +170,28 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
     }
 
     /**
+     * Carga la grilla con el filtro inicial de la vista y muestra el detalle de la reserva recién modificada: es la
+     * entrada a P-22 al volver de P-23 ({@code reservas-club?reserva=id}, CU-32 paso 16 «muestra la reserva
+     * modificada»). Es la misma recarga con detalle que se usa después de cancelar ({@code recargarConDetalle}),
+     * con el filtro que arma la vista al entrar.
+     *
+     * <p>Casos de uso: CU-31, CU-32, CU-33
+     * @param filtro filtro de la grilla
+     * @param idReserva reserva cuyo detalle se muestra
+     */
+    public void cargarConDetalle(FiltroReservas filtro, Long idReserva) {
+        cargar(filtro);
+        alSeleccionar(idReserva);
+    }
+
+    /**
      * Recarga la grilla con el último filtro y vuelve a mostrar el detalle de la reserva (la recarga lo limpia).
      *
      * <p>Casos de uso: CU-33
      * @param idReserva reserva cuyo detalle se muestra
      */
     private void recargarConDetalle(Long idReserva) {
-        cargar(ultimoFiltro);
-        alSeleccionar(idReserva);
+        cargarConDetalle(ultimoFiltro, idReserva);
     }
 
     /**

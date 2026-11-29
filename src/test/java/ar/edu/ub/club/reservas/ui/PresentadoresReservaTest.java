@@ -1,6 +1,8 @@
 package ar.edu.ub.club.reservas.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
@@ -14,6 +16,7 @@ import static org.mockito.Mockito.when;
 import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.agenda.aplicacion.FiltroDisponibilidad;
 import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.excepciones.ConcurrenciaException;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
@@ -29,6 +32,7 @@ import ar.edu.ub.club.reservas.dominio.ValidadorTurnoLibre;
 import ar.edu.ub.club.socios.aplicacion.SocioActual;
 import ar.edu.ub.club.socios.dominio.Socio;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +58,12 @@ class PresentadoresReservaTest {
     /** Fachada de notificaciones simulada. */
     private ServicioNotificaciones notificaciones;
 
+    /** Momento actual del club en las pruebas. */
+    private static final LocalDateTime AHORA = LocalDateTime.of(2026, 11, 20, 18, 30);
+
+    /** Reloj simulado que devuelve {@code AHORA}. */
+    private Reloj reloj;
+
     /** Turno libre de prueba. */
     private final FilaTurno turno = new FilaTurno(10L, "Cancha 10", "Tenis", LocalDate.now().plusDays(2),
             LocalTime.of(18, 0), LocalTime.of(19, 0), "LIBRE", null);
@@ -68,6 +78,8 @@ class PresentadoresReservaTest {
         reservas = mock(ServicioReservas.class);
         agenda = mock(ServicioAgenda.class);
         notificaciones = mock(ServicioNotificaciones.class);
+        reloj = mock(Reloj.class);
+        when(reloj.ahora()).thenReturn(AHORA);
         when(reservas.consultarReserva(any())).thenReturn(mock(Reserva.class, RETURNS_DEEP_STUBS));
     }
 
@@ -150,7 +162,7 @@ class PresentadoresReservaTest {
     void misReservasFiltroInicial() {
         PantallaMisReservas pantalla = mock(PantallaMisReservas.class);
         PresentadorMisReservas presentador = new PresentadorMisReservas(reservas, notificaciones, agenda,
-                mock(SocioActual.class), mock(UsuarioActual.class));
+                mock(SocioActual.class), mock(UsuarioActual.class), reloj);
         presentador.vincular(pantalla);
 
         presentador.cargarInicial();
@@ -172,7 +184,7 @@ class PresentadoresReservaTest {
     void misReservasMuestraDetalleTrasCancelarYConflicto() {
         PantallaMisReservas pantalla = mock(PantallaMisReservas.class);
         PresentadorMisReservas presentador = new PresentadorMisReservas(reservas, notificaciones, agenda,
-                mock(SocioActual.class), mock(UsuarioActual.class));
+                mock(SocioActual.class), mock(UsuarioActual.class), reloj);
         presentador.vincular(pantalla);
 
         presentador.alCancelar(8L, 1);
@@ -193,7 +205,7 @@ class PresentadoresReservaTest {
     void reservasClubMuestraDetalleTrasCancelarYConflicto() {
         PantallaReservasClub pantalla = mock(PantallaReservasClub.class);
         PresentadorReservasClub presentador = new PresentadorReservasClub(mock(ServicioRecursos.class), reservas,
-                notificaciones, agenda, mock(UsuarioActual.class));
+                notificaciones, agenda, mock(UsuarioActual.class), reloj);
         presentador.vincular(pantalla);
 
         presentador.alCancelar(8L, 1, "Lluvia intensa");
@@ -214,10 +226,10 @@ class PresentadoresReservaTest {
     @Test
     void cancelacionesEnvianLaVersionMostrada() {
         PresentadorMisReservas misReservas = new PresentadorMisReservas(reservas, notificaciones, agenda,
-                mock(SocioActual.class), mock(UsuarioActual.class));
+                mock(SocioActual.class), mock(UsuarioActual.class), reloj);
         misReservas.vincular(mock(PantallaMisReservas.class));
         PresentadorReservasClub club = new PresentadorReservasClub(mock(ServicioRecursos.class), reservas,
-                notificaciones, agenda, mock(UsuarioActual.class));
+                notificaciones, agenda, mock(UsuarioActual.class), reloj);
         club.vincular(mock(PantallaReservasClub.class));
 
         misReservas.alCancelar(8L, 3);
@@ -245,7 +257,7 @@ class PresentadoresReservaTest {
         when(recursos.listarCanchas(null)).thenReturn(List.of(uno, dos));
         when(recursos.listarCanchas(7L)).thenReturn(List.of(uno));
         PresentadorReservasClub presentador = new PresentadorReservasClub(recursos, reservas, notificaciones, agenda,
-                mock(UsuarioActual.class));
+                mock(UsuarioActual.class), reloj);
         presentador.vincular(pantalla);
 
         presentador.cargar(new FiltroReservas());
@@ -298,5 +310,113 @@ class PresentadoresReservaTest {
         presentador.alGuardar(turno);
 
         verify(agenda, times(1)).consultarDisponibilidad(filtro);
+    }
+
+    /**
+     * Crea una reserva simulada (stubs profundos) que es vigente o no en {@code AHORA}.
+     *
+     * <p>Casos de uso: CU-30, CU-33
+     * @param id identificador
+     * @param vigente resultado de {@code esVigente(AHORA)}
+     * @return reserva simulada
+     */
+    private static Reserva reserva(Long id, boolean vigente) {
+        Reserva r = mock(Reserva.class, RETURNS_DEEP_STUBS);
+        when(r.getId()).thenReturn(id);
+        when(r.esVigente(AHORA)).thenReturn(vigente);
+        return r;
+    }
+
+    /**
+     * P-22 marca como cancelables solo las reservas confirmadas cuyo turno no comenzó según el reloj del club
+     * ({@code Reserva.esVigente(reloj.ahora())}), en la grilla y en el detalle.
+     *
+     * <p>Casos de uso: CU-31, CU-33
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void reservasClubMarcaCancelablesConElReloj() {
+        PantallaReservasClub pantalla = mock(PantallaReservasClub.class);
+        PresentadorReservasClub presentador = new PresentadorReservasClub(mock(ServicioRecursos.class), reservas,
+                notificaciones, agenda, mock(UsuarioActual.class), reloj);
+        presentador.vincular(pantalla);
+        Reserva futura = reserva(1L, true);
+        Reserva comenzada = reserva(2L, false);
+        when(reservas.consultarReservasClub(any())).thenReturn(List.of(futura, comenzada));
+        when(reservas.consultarReserva(2L)).thenReturn(comenzada);
+
+        presentador.cargar(new FiltroReservas());
+        presentador.alSeleccionar(2L);
+
+        ArgumentCaptor<List<FilaReserva>> filas = ArgumentCaptor.forClass(List.class);
+        verify(pantalla).mostrarReservas(filas.capture());
+        assertTrue(filas.getValue().get(0).cancelable());
+        assertFalse(filas.getValue().get(1).cancelable());
+        ArgumentCaptor<DetalleReserva> detalle = ArgumentCaptor.forClass(DetalleReserva.class);
+        verify(pantalla).mostrarDetalle(detalle.capture());
+        assertFalse(detalle.getValue().cancelable());
+        assertFalse(detalle.getValue().aFila().cancelable());
+    }
+
+    /**
+     * P-21 marca como cancelable el detalle de una reserva cuyo turno no comenzó según el reloj del club.
+     *
+     * <p>Casos de uso: CU-29, CU-30
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void misReservasMarcaCancelablesConElReloj() {
+        PantallaMisReservas pantalla = mock(PantallaMisReservas.class);
+        PresentadorMisReservas presentador = new PresentadorMisReservas(reservas, notificaciones, agenda,
+                mock(SocioActual.class), mock(UsuarioActual.class), reloj);
+        presentador.vincular(pantalla);
+        Reserva futura = reserva(1L, true);
+        Reserva comenzada = reserva(2L, false);
+        when(reservas.consultarReservasPropias(any(), any())).thenReturn(List.of(futura, comenzada));
+        when(reservas.consultarReserva(1L)).thenReturn(futura);
+
+        presentador.cargar(new FiltroReservas());
+        presentador.alVerDetalle(1L);
+
+        ArgumentCaptor<List<FilaReserva>> filas = ArgumentCaptor.forClass(List.class);
+        verify(pantalla).mostrarReservas(filas.capture());
+        assertTrue(filas.getValue().get(0).cancelable());
+        assertFalse(filas.getValue().get(1).cancelable());
+        ArgumentCaptor<DetalleReserva> detalle = ArgumentCaptor.forClass(DetalleReserva.class);
+        verify(pantalla).mostrarDetalle(detalle.capture());
+        assertTrue(detalle.getValue().cancelable());
+    }
+
+    /**
+     * P-23, después de guardar la modificación, vuelve a P-22 con el detalle de la reserva modificada (CU-32 paso
+     * 16), y P-22 al entrar con esa reserva carga la grilla y muestra su detalle.
+     *
+     * <p>Casos de uso: CU-32
+     */
+    @Test
+    void modificarVuelveConElDetalleDeLaReserva() {
+        PantallaModificarReserva pantallaModificar = mock(PantallaModificarReserva.class);
+        PresentadorModificarReserva modificar = new PresentadorModificarReserva(reservas,
+                mock(ServicioRecursos.class), agenda, mock(UsuarioActual.class));
+        modificar.vincular(pantallaModificar);
+        when(reservas.modificarReserva(any(), any(), any(), eq(10L), any())).thenReturn(mock(Reserva.class));
+        modificar.cargar(7L);
+
+        modificar.alGuardar(turno);
+
+        verify(pantallaModificar).mostrarMensaje("La reserva fue modificada.");
+        verify(pantallaModificar).volverConDetalle(7L);
+
+        PantallaReservasClub pantallaClub = mock(PantallaReservasClub.class);
+        PresentadorReservasClub club = new PresentadorReservasClub(mock(ServicioRecursos.class), reservas,
+                notificaciones, agenda, mock(UsuarioActual.class), reloj);
+        club.vincular(pantallaClub);
+        FiltroReservas delDia = new FiltroReservas();
+
+        club.cargarConDetalle(delDia, 7L);
+
+        verify(reservas).consultarReservasClub(delDia);
+        verify(reservas, times(2)).consultarReserva(7L);
+        verify(pantallaClub).mostrarDetalle(any());
     }
 }

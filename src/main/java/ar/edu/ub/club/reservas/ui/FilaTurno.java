@@ -88,6 +88,26 @@ public record FilaTurno(Long idCancha, String cancha, String deporte, LocalDate 
     }
 
     /**
+     * Texto legible del estado para la columna «Estado» de P-19 (RNF-16): «Libre», «Ocupado» o «No disponible»;
+     * {@code estado} conserva el código (LIBRE, OCUPADO o NO_DISPONIBLE) que usan el presentador y la acción
+     * «Reservar».
+     *
+     * <p>Casos de uso: CU-26
+     * @return texto del estado (vacío si no hay estado)
+     */
+    public String estadoTexto() {
+        if (estado == null) {
+            return "";
+        }
+        return switch (estado) {
+            case "LIBRE" -> "Libre";
+            case "OCUPADO" -> "Ocupado";
+            case "NO_DISPONIBLE" -> "No disponible";
+            default -> estado;
+        };
+    }
+
+    /**
      * Convierte la fila en el {@code Turno} que reciben las fachadas.
      *
      * <p>Casos de uso: CU-27, CU-28, CU-32

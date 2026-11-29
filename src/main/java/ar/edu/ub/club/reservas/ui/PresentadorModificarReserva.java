@@ -72,7 +72,7 @@ public class PresentadorModificarReserva extends PresentadorBase<PantallaModific
 
     /**
      * {@code ServicioReservas.consultarReserva(idReserva)} y {@code ServicioAgenda.consultarReglas()} → {@code
-     * DetalleReserva.desde(r, List.of(), regla)} (guarda {@code version}) y {@code
+     * DetalleReserva.desde(r, List.of(), regla, ahora)} (guarda {@code version}) y {@code
      * ServicioRecursos.listarCanchas(idDeporte)} (→ {@code OpcionSeleccion}). Si la reserva no está confirmada o
      * venció el plazo de modificación lo informa (FA1, FA2).
      *
@@ -83,7 +83,8 @@ public class PresentadorModificarReserva extends PresentadorBase<PantallaModific
         this.idReserva = idReserva;
         consultar(() -> {
             Reserva r = servicioReservas.consultarReserva(idReserva);
-            return DetalleReserva.desde(r, List.of(), servicioAgenda.consultarReglas());
+            return DetalleReserva.desde(r, List.of(), servicioAgenda.consultarReglas(),
+                    LocalDateTime.now(RelojSistema.ZONA_CLUB));
         }).ifPresent(detalle -> {
             version = detalle.version();
             List<OpcionSeleccion> canchas = consultar(() -> servicioRecursos.listarCanchas(detalle.idDeporte()))
@@ -135,7 +136,8 @@ public class PresentadorModificarReserva extends PresentadorBase<PantallaModific
 
     /**
      * {@code ServicioReservas.modificarReserva(usuarioActual.obtenerAdministrador(), idReserva, nuevoTurno.aTurno(),
-     * nuevoTurno.idCancha, version): Reserva}; {@code navegarA("reservas-club")}; {@code alConflicto} → mensaje y
+     * nuevoTurno.idCancha, version): Reserva}; vuelve a P-22 con el detalle de la reserva modificada ({@code
+     * pantalla.volverConDetalle(idReserva)}, CU-32 paso 16); {@code alConflicto} → mensaje y
      * {@code cargar(idReserva)}. Si la fachada rechaza el turno por ocupado ({@code ErrorNegocio} con {@code
      * ValidadorTurnoLibre.MENSAJE_TURNO_OCUPADO}), además de mostrar el mensaje vuelve a consultar los turnos con
      * el último filtro para refrescar la grilla (flujo Turno ocupado entre la selección y la confirmación).
@@ -159,7 +161,7 @@ public class PresentadorModificarReserva extends PresentadorBase<PantallaModific
             }
         }).ifPresent(r -> {
             pantalla.mostrarMensaje("La reserva fue modificada.");
-            pantalla.navegarA("reservas-club");
+            pantalla.volverConDetalle(idReserva);
         });
         if (turnoOcupado[0] && ultimoFiltroTurnos != null) {
             alConsultarTurnos(ultimoFiltroTurnos);

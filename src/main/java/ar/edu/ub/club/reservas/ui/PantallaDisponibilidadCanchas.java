@@ -72,7 +72,8 @@ public interface PantallaDisponibilidadCanchas extends PantallaBase {
      *
      * <p>Casos de uso: CU-28
      * @param fila socio elegido
-     * @param cuotaGrupo cuota más reciente del grupo o {@code null}
+     * @param cuotaGrupo cuota vencida más reciente del grupo si tiene alguna (el criterio que rechaza la reserva,
+     *                   RN-11) o, si no, la cuota más reciente; {@code null} si no hay cuotas
      */
     void mostrarSocioElegido(FilaSocio fila, FilaCuota cuotaGrupo);
 

@@ -138,7 +138,7 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
         turnos.agregarColumna("Fecha", f -> FormatoUI.fecha(f.fecha()));
         turnos.agregarColumna("Inicio", f -> FormatoUI.hora(f.horaInicio()));
         turnos.agregarColumna("Fin", f -> FormatoUI.hora(f.horaFin()));
-        turnos.agregarColumna("Estado", FilaTurno::estado);
+        turnos.agregarColumna("Estado", FilaTurno::estadoTexto);
         turnos.agregarColumna("Ocupado por", f -> f.ocupadoPor() == null ? "" : f.ocupadoPor());
         turnos.agregarColumnaAccion("Reservar", presentador::alElegirTurno, f -> "LIBRE".equals(f.estado()));
 
@@ -295,7 +295,8 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
      *
      * <p>Casos de uso: CU-28
      * @param fila socio elegido
-     * @param cuotaGrupo cuota más reciente del grupo o {@code null}
+     * @param cuotaGrupo cuota vencida más reciente del grupo si tiene alguna o, si no, la más reciente;
+     *                   {@code null} si no hay cuotas
      */
     @Override
     public void mostrarSocioElegido(FilaSocio fila, FilaCuota cuotaGrupo) {

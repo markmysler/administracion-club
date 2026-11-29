@@ -4,6 +4,7 @@ import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.accesos.dominio.Usuario;
 import ar.edu.ub.club.agenda.dominio.CalendarioTurnos;
 import ar.edu.ub.club.agenda.dominio.ConsultaTurnosOcupados;
+import ar.edu.ub.club.agenda.dominio.DatosReglaReserva;
 import ar.edu.ub.club.agenda.dominio.DisponibilidadClub;
 import ar.edu.ub.club.agenda.dominio.Feriado;
 import ar.edu.ub.club.agenda.dominio.ReglaReserva;
@@ -254,7 +255,8 @@ public class ServicioAgenda {
     /**
      * Para cada cancha activa del filtro obtiene los turnos ocupados ({@code consultaTurnos.turnosOcupados}) y llama
      * a {@code CalendarioTurnos.generarTurnos(cancha, fecha, disponibilidad, regla, ocupados)}, que aplica días de
-     * atención, horario, feriados y duración de turno (sec_cu26_p2): verifica la fecha con
+     * atención, horario, feriados y duración de turno (sec_cu26_p2): exige la fecha y el deporte (campo
+     * {@code idDeporte}, «Elija el deporte.»), verifica la fecha con
      * {@code regla.fechaConsultable} (paso 4, FA2) y {@code disponibilidad.atiende} (paso 5, FA3), busca
      * {@code CanchasDeDeporte(idDeporte)} y conserva las que cumplen {@code estaDisponibleParaReservar()} y, si se
      * eligió, la cancha del filtro (paso 6, FA4).
@@ -264,7 +266,7 @@ public class ServicioAgenda {
      * <p>Casos de uso: CU-26, CU-27, CU-28, CU-32
      * @param filtro Fecha, deporte y cancha.
      * @return Lista de {@code TurnoDisponible}.
-     * @throws ErrorNegocio si falta la fecha, está fuera de rango, el club no atiende o no hay canchas activas
+     * @throws ErrorNegocio si falta la fecha o el deporte, la fecha está fuera de rango, el club no atiende o no hay canchas activas
      */
     @Transactional(readOnly = true)
     public List<TurnoDisponible> consultarDisponibilidad(FiltroDisponibilidad filtro) {
@@ -272,6 +274,9 @@ public class ServicioAgenda {
         LocalDate fecha = filtro.getFecha();
         if (fecha == null) {
             throw new ErrorNegocio("fecha", "Elija la fecha a consultar.");
+        }
+        if (filtro.getIdDeporte() == null) {
+            throw new ErrorNegocio("idDeporte", "Elija el deporte.");
         }
         ReglaReserva regla = regla();
         LocalDate hoy = reloj.hoy();

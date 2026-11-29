@@ -7,6 +7,7 @@ import ar.edu.ub.club.compartido.ui.FormatoUI;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.compartido.ui.TablaDatos;
 import ar.edu.ub.club.compartido.ui.VistaProtegida;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
@@ -140,6 +141,19 @@ public class VistaModificarReserva extends VistaProtegida implements PantallaMod
     @Override
     public void mostrarTurnos(List<FilaTurno> filas) {
         turnos.mostrar(filas);
+    }
+
+    /**
+     * Vuelve a P-22 con el identificador de la reserva modificada como parámetro de consulta
+     * ({@code reservas-club?reserva=id}), para que muestre su detalle (CU-32 paso 16).
+     *
+     * <p>Casos de uso: CU-32
+     * @param idReserva reserva modificada
+     */
+    @Override
+    public void volverConDetalle(Long idReserva) {
+        UI.getCurrent().navigate("reservas-club",
+                QueryParameters.of(VistaReservasClub.PARAMETRO_RESERVA, String.valueOf(idReserva)));
     }
 
     /**
