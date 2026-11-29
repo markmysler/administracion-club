@@ -212,8 +212,9 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
      * {@code ServicioSocios.consultarSocio(idSocio): FichaSocio} → {@code
      * pantalla.mostrarSocioElegido(FilaSocio.desde(ficha.socio), FilaCuota.desde(cuota, false))} («Cuota del
      * grupo») con el mismo criterio con el que la cadena de validadores rechaza la reserva ({@code
-     * ValidadorSocioHabilitado}, RN-11): si {@code ficha.grupo.tieneCuotaVencida()}, la cuota vencida más reciente
-     * de {@code ficha.estadoCuenta}; si no, la cuota más reciente (null si no hay). Así el aviso no muestra una
+     * ValidadorSocioHabilitado}, RN-11): si {@code ficha.grupo.tieneCuotaVencida()}, la cuota vencida más antigua
+     * de {@code ficha.estadoCuenta} (decisión del usuario, MODELO §12.3); si no, la cuota más reciente (null si no
+     * hay). Así el aviso no muestra una
      * cuota al día cuando la reserva se va a rechazar. Guarda el socio elegido y su texto «apellido, nombre (DNI)»
      * para la confirmación (P-20).
      *
@@ -229,7 +230,10 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
             Cuota cuota = ficha.getEstadoCuenta() == null ? null : ficha.getEstadoCuenta().stream()
                     .filter(c -> c.getFechaEmision() != null)
                     .filter(c -> !conCuotaVencida || c.estaVencida())
-                    .max(Comparator.comparing(Cuota::getFechaEmision)).orElse(null);
+                    .reduce((a, b) -> conCuotaVencida
+                            ? (a.getFechaEmision().isAfter(b.getFechaEmision()) ? b : a)
+                            : (a.getFechaEmision().isBefore(b.getFechaEmision()) ? b : a))
+                    .orElse(null);
             pantalla.mostrarSocioElegido(fila,
                     cuota == null ? null : FilaCuota.desde(cuota, false));
         });

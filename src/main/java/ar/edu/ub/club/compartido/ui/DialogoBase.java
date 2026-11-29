@@ -3,7 +3,6 @@ package ar.edu.ub.club.compartido.ui;
 import com.vaadin.flow.component.ComponentEvent;
 import com.vaadin.flow.component.ComponentEventListener;
 import com.vaadin.flow.component.Composite;
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.shared.Registration;
 
@@ -108,7 +107,7 @@ public abstract class DialogoBase extends Composite<Dialog> implements PantallaB
     }
 
     /**
-     * Cierra el diálogo y navega.
+     * Cierra el diálogo y navega con {@code VistaBase.navegar(ruta)} (admite parámetros de consulta; cambio 7.0).
      *
      * <p>Casos de uso: CU-03, CU-07, CU-27, CU-28
      * @param ruta ruta destino
@@ -116,6 +115,6 @@ public abstract class DialogoBase extends Composite<Dialog> implements PantallaB
     @Override
     public void navegarA(String ruta) {
         cerrar();
-        UI.getCurrent().navigate(ruta);
+        VistaBase.navegar(ruta);
     }
 }

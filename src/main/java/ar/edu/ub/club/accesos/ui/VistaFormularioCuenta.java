@@ -45,7 +45,7 @@ public class VistaFormularioCuenta extends VistaProtegida implements PantallaFor
 
     /** Ayuda del tipo de cuenta en modificación (07A CU-16, P-14; P-35). */
     static final String AYUDA_TIPO_CUENTA = "El tipo de cuenta no se modifica. Si la persona necesita otro tipo de "
-            + "cuenta, se crea una cuenta nueva (CU-01 o CU-14)";
+            + "cuenta, se crea una cuenta nueva.";
 
     /** Aviso de P-14 en modificación (07A CU-15; P-35). */
     static final String AVISO_CIERRE_SESIONES = "Al guardar se cierran las sesiones abiertas de la cuenta";

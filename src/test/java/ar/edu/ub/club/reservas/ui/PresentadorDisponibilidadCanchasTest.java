@@ -386,6 +386,22 @@ class PresentadorDisponibilidadCanchasTest {
     }
 
     /**
+     * Con varias cuotas vencidas, P-19 muestra la más antigua (decisión del usuario, MODELO §12.3).
+     *
+     * <p>Casos de uso: CU-28
+     */
+    @Test
+    void socioElegidoConVariasVencidasMuestraLaMasAntigua() {
+        Cuota agosto = cuota("2026-08", LocalDate.of(2026, 8, 1), true);
+        Cuota septiembre = cuota("2026-09", LocalDate.of(2026, 9, 1), true);
+        Cuota octubre = cuota("2026-10", LocalDate.of(2026, 10, 1), false);
+
+        FilaCuota mostrada = cuotaMostrada(true, List.of(septiembre, octubre, agosto));
+
+        assertEquals("2026-08", mostrada.periodo());
+    }
+
+    /**
      * Sin cuotas vencidas, P-19 muestra la cuota más reciente.
      *
      * <p>Casos de uso: CU-28

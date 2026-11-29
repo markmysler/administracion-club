@@ -10,6 +10,7 @@ import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.NotFoundException;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 
@@ -17,8 +18,8 @@ import com.vaadin.flow.server.auth.AnonymousAllowed;
  * Vista pública de la pantalla P-27 Simulador de pasarela (MVP Vista Pasiva, sin lógica): cumple el papel de la página
  * de Mercado Pago en el entorno académico. Muestra concepto, importe y vencimiento de la intención y ofrece Aprobar y
  * Rechazar; no pide datos de tarjeta (RNF-05). No usa {@code DisposicionPrincipal} (es externa al menú) ni tiene
- * {@code @Route}: la ruta {@code simulador-pasarela/:idPreferencia} la registra {@code RegistradorRutaSimulador} solo
- * en modo SIMULADA.
+ * {@code @Route}: la ruta {@code simulador-pasarela/:idPreferencia} la registra {@code RegistradorRutaSimulador} al
+ * iniciar; si el modo de la pasarela no es SIMULADA la vista responde «no encontrado» (versión 7.0, P-52).
  *
  * <p>Casos de uso: CU-35
  */
@@ -61,7 +62,9 @@ public class VistaSimuladorPasarela extends VistaBase implements PantallaSimulad
     }
 
     /**
-     * Lee el parámetro de ruta {@code idPreferencia} y llama a {@code presentador.cargar(idPreferencia)}.
+     * Si el modo de la pasarela no es SIMULADA ({@code presentador.disponible()} falso) responde «no encontrado»
+     * ({@code rerouteToError(NotFoundException)}, versión 7.0, PREGUNTAS P-52); si no, lee el parámetro de ruta
+     * {@code idPreferencia} y llama a {@code presentador.cargar(idPreferencia)}.
      *
      * <p>Agregado en la implementación: la vista pública no hereda de {@code VistaProtegida}, así que implementa
      * {@code BeforeEnterObserver} para recibir el parámetro de la ruta.
@@ -71,6 +74,10 @@ public class VistaSimuladorPasarela extends VistaBase implements PantallaSimulad
      */
     @Override
     public void beforeEnter(BeforeEnterEvent evento) {
+        if (!presentador.disponible()) {
+            evento.rerouteToError(NotFoundException.class);
+            return;
+        }
         presentador.cargar(evento.getRouteParameters().get("idPreferencia").orElse(""));
     }
 

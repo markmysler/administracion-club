@@ -584,6 +584,23 @@ public class ServicioPagos {
     }
 
     /**
+     * Indica si el simulador de pasarela (P-27) está activo: el modo de {@code ConfiguracionPasarela} es SIMULADA (o
+     * no está definido). Sin permiso: lo consulta la vista pública P-27 antes de mostrarse y no devuelve ningún dato
+     * de la configuración.
+     *
+     * <p>Agregado en la versión 7.0 (PREGUNTAS P-52, MODELO §12.3): la ruta del simulador sigue registrada, pero
+     * responde «no encontrado» si el modo es MERCADO_PAGO.
+     *
+     * <p>Casos de uso: CU-35
+     * @return true si el modo es SIMULADA
+     */
+    @Transactional(readOnly = true)
+    public boolean simuladorActivo() {
+        ConfiguracionPasarela config = fachadaPersistencia.get(ConfiguracionPasarela.ID_UNICO, ConfiguracionPasarela.class);
+        return config.getModo() != ModoPasarela.MERCADO_PAGO;
+    }
+
+    /**
      * Adaptador activo según el modo de la configuración (Adapter + Protected Variations).
      *
      * <p>Casos de uso: CU-35; tareas programadas: vencimiento de pagos online pendientes

@@ -454,9 +454,18 @@ cualquier revisión: `python herramientas/grafo_dominio.py implementacion-6.0 HE
 | Q7-24 | — (coordinación) | CU-40 | Javadoc de `ConsultasReportes.indicadores` | Decía «Pendiente» | Cita `CuotasEnEstado(EstadoCuotaPendiente.codigo())` (el verificador de Javadoc rechaza la palabra en mayúsculas) | — |
 | Q7-25 | — (encontrado) | CU-31, CU-32 | `PresentadorReservasClub.vincular` (redefinido) | El presentador es de UI: desde la segunda visita a P-22 (por ejemplo al volver de P-23) los combos de deporte y cancha quedaban vacíos | Al vincular una vista nueva olvida el último filtro y vuelve a llenar los combos | — |
 
-No implementadas: **P-52** (ruta del simulador solo en modo SIMULADA) queda pendiente de una decisión de diseño; ver
-la pregunta abierta abajo. P-01, P-02, P-04 a P-13, P-15 a P-20, P-23, P-25, P-26, P-28, P-31, P-33, P-34,
+**P-52** se implementó según la decisión del usuario (tabla U7). P-01, P-02, P-04 a P-13, P-15 a P-20, P-23, P-25, P-26, P-28, P-31, P-33, P-34,
 P-36 a P-38, P-41, P-42, P-44, P-45, P-54, P-55, P-57 a P-62 y P-64 a P-66, P-68 y P-69 solo cambian documentos.
+
+### Decisiones del usuario sobre las preguntas abiertas (MODELO §12.3)
+
+| # | Origen | CU | Elemento | Antes | Ahora (7.0) | Diagramas |
+|---|---|---|---|---|---|---|
+| U7-1 | P-52 | CU-35 | `ServicioPagos.simuladorActivo()` (sin permiso, nuevo); `PresentadorSimuladorPasarela`: constructor `(pasarelaSimulada, servicioPagos)`, `disponible()` nuevo; `VistaSimuladorPasarela.beforeEnter` | La ruta P-27 respondía en cualquier modo | La ruta sigue registrada, pero si el modo no es SIMULADA responde «no encontrado» (`rerouteToError(NotFoundException)`) | sec_cu35_p5, 07B pagos.ui/aplicacion, 07A P-27 |
+| U7-2 | P-35 | CU-16 | `VistaFormularioCuenta.AYUDA_TIPO_CUENTA` | «… se crea una cuenta nueva (CU-01 o CU-14)» | «El tipo de cuenta no se modifica. Si la persona necesita otro tipo de cuenta, se crea una cuenta nueva.» | 07A P-14 |
+| U7-3 | Q7-17 | CU-28 | `PresentadorDisponibilidadCanchas.alElegirSocio` | Con varias vencidas, la más reciente | La vencida **más antigua** | sec_cu28_p1, 07A P-19 |
+| U7-4 | Q7-12, Q7-13 | — | — | — | Se conservan la relectura con bloqueo (P-48) y el rechazo de tipos repetidos (P-49) | — |
+| U7-5 | verificación | CU-05, CU-37 (y toda navegación con consulta) | `VistaBase.navegarA` → `VistaBase.navegar(ruta)` y `VistaBase.destino(ruta): Location` (estáticos de paquete, nuevos); `DialogoBase.navegarA` usa `navegar` | **Defecto confirmado** (bytecode de Vaadin 24.9 y `NavegacionConConsultaTest`): `UI.navigate(String)` arma `Location(ruta, QueryParameters.empty())`, el «?periodo=…» quedaba en el camino y P-25 → P-28 no filtraba por período | Separa camino y consulta y navega con `navigate(camino, QueryParameters)` | sec_cu05 (P-25 → P-28), sec_cu37_p1, 07B compartido.ui |
 
 ### Estado de las listas «A decidir» y «Defectos NO corregidos» de la primera ronda
 
@@ -467,22 +476,9 @@ documento). Siguen sin implementar en el código, por decisión documentada en P
 (P-15), el diálogo «Cambiar titular» con combo (P-16), el historial de reservas en P-08 (P-13), la grilla horario ×
 cancha de P-19 (P-43), la fecha de cancelación en `Reserva` (P-28) y los detalles de P-45.
 
-### Preguntas abiertas para el usuario (no se cambió el código)
+### Preguntas abiertas para el usuario
 
-- **P-52, ruta del simulador solo en modo SIMULADA.** El modo es un dato de la base (`ConfiguracionPasarela.modo`,
-  se cambia en P-31) y la ruta se registra al iniciar Vaadin. Hacerlo exige: una lectura del modo sin permiso al
-  iniciar, un evento nuevo (por ejemplo `ModoPasarelaCambiadoEvento`, después del commit) que `pagos.ui` escuche
-  para registrar o quitar la ruta en caliente, y conservar el `VaadinContext`; además el registro de rutas es por
-  JVM y el modo por base. Alternativa más simple: dejar la ruta registrada y que `VistaSimuladorPasarela.beforeEnter`
-  responda «no encontrado» si el modo no es SIMULADA. ¿Cuál?
-- **P-35, texto del ícono de P-14.** El literal del 07A muestra al usuario los códigos «(CU-01 o CU-14)». ¿Se dejan?
-- **Q7-17 (P-21).** Con más de una cuota vencida se muestra la vencida más reciente; nada lo especifica.
-- **Q7-12 (P-48) y Q7-13 (P-49)** agregan dos cosas que la recomendación no pide: releer el pago con bloqueo antes
-  de vencerlo y rechazar estrategias con tipo repetido. Se dejaron por seguridad; avisar si se prefiere quitarlas.
-- **Posible defecto no verificado:** `PresentadorEstadoCuenta` navega con `navegarA("pagos?periodo=" + periodo)` y
-  `VistaBase.navegarA` usa `UI.navigate(String)`; según la sesión de reservas, en Vaadin 24.9 ese método no
-  interpreta la consulta (por eso Q7-19 usa `QueryParameters`). La auditoría de CU-05 había dicho que `?periodo` se
-  respeta. No se probó en la app.
+Resueltas por el usuario (MODELO §12.3): ver la tabla U7.
 
 ### Listas de la primera ronda (histórico; ver «Estado de las listas» arriba)
 
