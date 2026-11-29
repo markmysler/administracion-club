@@ -12,6 +12,7 @@ import ar.edu.ub.club.cuotas.ui.FilaCuota;
 import ar.edu.ub.club.grupos.ui.DialogoAsociarSocio;
 import ar.edu.ub.club.grupos.ui.FilaIntegrante;
 import ar.edu.ub.club.grupos.ui.PresentadorAsociarSocio;
+import ar.edu.ub.club.pagos.ui.FilaPago;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.H2;
@@ -25,7 +26,8 @@ import com.vaadin.flow.router.RouteParameters;
 import java.util.List;
 
 /**
- * Vista de la pantalla P-08: Ficha del socio con su grupo, cuotas y reservas futuras; acciones modificar,
+ * Vista de la pantalla P-08: Ficha del socio con su grupo, cuotas, pagos del grupo (CU-04 paso 8) y reservas
+ * futuras; acciones modificar,
  * modificar acceso, ver grupo, asociar a otro grupo y desactivar. Es la vista anfitriona de los diálogos P-09
  * ({@code DialogoDesactivarSocio}) y P-12 ({@code DialogoAsociarSocio}): al resolverse, recarga la ficha.
  *
@@ -66,6 +68,12 @@ public class VistaFichaSocio extends VistaProtegida implements PantallaFichaSoci
 
     /** Leyenda de cuotas vacías. */
     private final Paragraph sinCuotas = new Paragraph("Sin registros");
+
+    /** Pagos del grupo (CU-04 paso 8; mismas columnas que P-28, sin grupo ni comprobante). */
+    private final TablaDatos<FilaPago> pagos = new TablaDatos<>(FilaPago.class);
+
+    /** Leyenda de pagos vacíos. */
+    private final Paragraph sinPagos = new Paragraph("Sin registros");
 
     /** Leyenda de reservas vacías. */
     private final Paragraph sinReservas = new Paragraph("Sin registros");
@@ -113,6 +121,12 @@ public class VistaFichaSocio extends VistaProtegida implements PantallaFichaSoci
         cuotas.agregarColumna("A pagar", f -> FormatoUI.dinero(f.importeAPagar()));
         cuotas.agregarColumna("Vencimiento", f -> FormatoUI.fecha(f.fechaVencimiento()));
         cuotas.agregarColumna("Estado", FilaCuota::estado);
+        pagos.agregarColumna("Fecha", f -> FormatoUI.fechaHora(f.fecha()));
+        pagos.agregarColumna("Cuota", FilaPago::periodoCuota);
+        pagos.agregarColumna("Importe", f -> FormatoUI.dinero(f.importe()));
+        pagos.agregarColumna("Origen", FilaPago::origen);
+        pagos.agregarColumna("Medio", FilaPago::medio);
+        pagos.agregarColumna("Estado", f -> f.motivo() == null ? f.estado() : f.estado() + " (" + f.motivo() + ")");
         reservas.agregarColumna("Fecha", f -> FormatoUI.fecha(f.fecha()));
         reservas.agregarColumna("Horario", f -> FormatoUI.hora(f.horaInicio()) + " a " + FormatoUI.hora(f.horaFin()));
         reservas.agregarColumna("Cancha", FilaResumenReserva::cancha);
@@ -127,7 +141,8 @@ public class VistaFichaSocio extends VistaProtegida implements PantallaFichaSoci
         dadoDeBaja.getStyle().set("color", "var(--lumo-secondary-text-color)").set("font-weight", "bold");
         dadoDeBaja.setVisible(false);
         getContent().add(titulo, datos, dadoDeBaja, acciones, new H3("Grupo familiar"), integrantes, new H3("Cuotas del grupo"),
-                sinCuotas, cuotas, new H3("Reservas futuras"), sinReservas, reservas);
+                sinCuotas, cuotas, new H3("Pagos del grupo"), sinPagos, pagos, new H3("Reservas futuras"), sinReservas,
+                reservas);
     }
 
     /**
@@ -171,8 +186,10 @@ public class VistaFichaSocio extends VistaProtegida implements PantallaFichaSoci
                 + " · Grupo " + detalle.idGrupo() + " · Saldo a favor del grupo " + FormatoUI.dinero(detalle.saldo()));
         integrantes.mostrar(detalle.integrantes());
         cuotas.mostrar(detalle.cuotas());
+        pagos.mostrar(detalle.pagos());
         reservas.mostrar(detalle.reservasFuturas());
         sinCuotas.setVisible(detalle.cuotas().isEmpty());
+        sinPagos.setVisible(detalle.pagos().isEmpty());
         sinReservas.setVisible(detalle.reservasFuturas().isEmpty());
         boolean activo = "ACTIVA".equals(detalle.estado());
         desactivar.setVisible(activo);

@@ -212,5 +212,26 @@ class ServicioPagosTest {
         assertEquals(1, servicio.vencerPagosPendientes(AHORA));
         assertEquals("VENCIDO", pago.getEstado().codigo());
         assertEquals("Abandonado", pago.getMotivoRechazo());
+        verify(pasarela).obtenerResultadoPorReferencia(pago.getReferenciaExterna());
+    }
+
+    /**
+     * Un pago pendiente sin {@code idPagoPasarela} se consulta a la pasarela por su referencia externa; si ya fue
+     * aprobado, se procesa como una confirmación normal y no vence (CU-35 FA8).
+     *
+     * <p>Casos de uso: CU-35; tareas programadas: vencimiento de pagos online pendientes
+     */
+    @Test
+    void pendienteAprobadoEnLaPasarelaNoVence() {
+        PagoOnline pago = pagoSobreCuota("PENDIENTE");
+        doReturn(List.of(pago)).when(fachada).buscar(any());
+        when(pasarela.obtenerResultadoPorReferencia(pago.getReferenciaExterna())).thenReturn(new ResultadoPasarela(
+                "SIM-2", pago.getReferenciaExterna(), ResultadoPasarela.APROBADO, Dinero.de("35000"), null));
+        assertEquals(0, servicio.vencerPagosPendientes(AHORA));
+        assertEquals("APROBADO", pago.getEstado().codigo());
+        assertEquals("SIM-2", pago.getIdPagoPasarela());
+        assertEquals("PAGADA", pago.getCuota().getEstado().codigo());
+        verify(generador).generar(pago);
+        verify(pasarela, never()).obtenerResultado(any());
     }
 }

@@ -7,6 +7,8 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.router.AfterNavigationEvent;
 import com.vaadin.flow.router.AfterNavigationObserver;
 import com.vaadin.flow.router.RouterLayout;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * Disposición común de las pantallas protegidas («componente» sobre {@code AppLayout}): encabezado con el nombre
@@ -51,7 +53,8 @@ public class DisposicionPrincipal extends AppLayout implements RouterLayout, Aft
     }
 
     /**
-     * Actualiza el título con la opción del menú de la ruta actual y reconstruye el menú (la cuenta pudo cambiar).
+     * Reconstruye el menú (la cuenta pudo cambiar) y actualiza el título con la etiqueta de la opción del menú de
+     * la pantalla actual ({@link #tituloPara(String, List)}).
      *
      * <p>Casos de uso: todos
      * @param evento evento de navegación
@@ -59,12 +62,29 @@ public class DisposicionPrincipal extends AppLayout implements RouterLayout, Aft
     @Override
     public void afterNavigation(AfterNavigationEvent evento) {
         menu.construir();
-        String ruta = evento.getLocation().getPath();
-        titulo.setText(menu.opcionesVisibles().stream()
-                .filter(o -> ruta.equals(o.ruta()) || (!o.ruta().isEmpty() && ruta.startsWith(o.ruta() + "/")))
-                .map(OpcionMenu::etiqueta)
+        titulo.setText(tituloPara(evento.getLocation().getPath(), menu.opcionesVisibles()));
+    }
+
+    /**
+     * Elige el título de la pantalla actual: la etiqueta de la opción cuya ruta es igual a la ruta actual; si
+     * ninguna lo es, la de la opción con el prefijo más largo de la ruta (por ejemplo, P-08 {@code socios/ficha/5}
+     * toma «Socios»). Así {@code pagos/manual} muestra «Pago manual» y no «Pagos y comprobantes» (07A, disposición
+     * común). Sin coincidencias devuelve el texto vacío.
+     *
+     * <p>Casos de uso: todos
+     * @param ruta ruta actual (sin barra inicial)
+     * @param opciones opciones visibles del menú
+     * @return etiqueta de la opción elegida o {@code ""}
+     */
+    static String tituloPara(String ruta, List<OpcionMenu> opciones) {
+        return opciones.stream()
+                .filter(o -> ruta.equals(o.ruta()))
                 .findFirst()
-                .orElse(""));
+                .or(() -> opciones.stream()
+                        .filter(o -> !o.ruta().isEmpty() && ruta.startsWith(o.ruta() + "/"))
+                        .max(Comparator.comparingInt(o -> o.ruta().length())))
+                .map(OpcionMenu::etiqueta)
+                .orElse("");
     }
 
     /**

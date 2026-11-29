@@ -43,6 +43,9 @@ class PresentadorGrupoFamiliarTest {
         /** Errores mostrados. */
         private final List<String> errores = new ArrayList<>();
 
+        /** Rutas de navegación pedidas. */
+        private final List<String> rutas = new ArrayList<>();
+
         /**
          * Ignora la lista de grupos.
          *
@@ -124,13 +127,14 @@ class PresentadorGrupoFamiliarTest {
         }
 
         /**
-         * Ignora la navegación.
+         * Registra la ruta de navegación.
          *
          * <p>Casos de uso: CU-10
          * @param ruta ruta
          */
         @Override
         public void navegarA(String ruta) {
+            rutas.add(ruta);
         }
     }
 
@@ -302,6 +306,23 @@ class PresentadorGrupoFamiliarTest {
         presentador.alBuscarGrupo("Gómez");
         verify(servicio).consultarGrupo(7L);
         assertEquals(7L, pantalla.fichas.get(0).id());
+    }
+
+    /**
+     * «Ver ficha» de un integrante navega a su ficha P-08 sin llamar a las fachadas (CU-10 pasos 7 y 8).
+     *
+     * <p>Casos de uso: CU-04, CU-10
+     */
+    @Test
+    void verFichaNavegaALaFichaDelIntegrante() {
+        ServicioGruposFamiliares servicio = mock(ServicioGruposFamiliares.class);
+        PresentadorGrupoFamiliar presentador = new PresentadorGrupoFamiliar(servicio, mock(ServicioSocios.class));
+        PantallaFalsa pantalla = new PantallaFalsa();
+        presentador.vincular(pantalla);
+
+        presentador.alVerFicha(12L);
+        assertEquals(List.of("socios/ficha/12"), pantalla.rutas);
+        verify(servicio, never()).consultarGrupo(any());
     }
 
     /**

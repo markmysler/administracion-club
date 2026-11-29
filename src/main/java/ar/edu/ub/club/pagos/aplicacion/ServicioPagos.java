@@ -456,8 +456,9 @@ public class ServicioPagos {
 
     /**
      * Para cada {@code PagoOnline} Pendiente creado hace más de 24 horas ({@code
-     * fachadaPersistencia.buscar(PagosOnlinePendientesAnterioresA(ahora − 24 h))}) consulta primero {@code
-     * pasarela.obtenerResultado}: si ya fue aprobado lo procesa como {@code confirmarResultadoPasarela}; si fue
+     * fachadaPersistencia.buscar(PagosOnlinePendientesAnterioresA(ahora − 24 h))}) consulta primero a la pasarela
+     * ({@code obtenerResultado} si el pago ya tiene {@code idPagoPasarela}; si no, {@code
+     * obtenerResultadoPorReferencia(referenciaExterna)}, CU-35 FA7 13.3 y FA8): si ya fue aprobado lo procesa como {@code confirmarResultadoPasarela}; si fue
      * rechazado lo rechaza; si no, {@code pago.vencer("Abandonado")} lo pasa a VENCIDO (RN-22). VENCIDO no es
      * final: una aprobación posterior se procesa igual. La cuota admite un nuevo pago. Audita con usuario nulo
      * (sec_tmp_vencer_pagos).
@@ -473,7 +474,7 @@ public class ServicioPagos {
         PasarelaPago activa = pasarelaActiva(config);
         int vencidos = 0;
         for (PagoOnline p : fachadaPersistencia.buscar(new PagosOnlinePendientesAnterioresA(ahora.minusHours(HORAS_VIGENCIA_INTENCION)))) {
-            ResultadoPasarela resultado = consultarSinFallar(activa, p.getIdPagoPasarela());
+            ResultadoPasarela resultado = consultarSinFallar(activa, p);
             if (resultado != null && (resultado.esAprobado() || resultado.esRechazado())) {
                 aplicarResultado(p, resultado, ahora);
             } else {
@@ -550,22 +551,22 @@ public class ServicioPagos {
     }
 
     /**
-     * Consulta el resultado sin propagar fallas de la pasarela (para la tarea programada): sin identificador o ante
-     * un error devuelve null, y el pago se trata como abandonado.
+     * Consulta el resultado sin propagar fallas de la pasarela (para la tarea programada): con {@code
+     * idPagoPasarela} usa {@code obtenerResultado}; sin él (el caso normal de un pago pendiente) usa {@code
+     * obtenerResultadoPorReferencia(referenciaExterna)} (CU-35 FA7 13.3 y FA8). Ante un error devuelve null, y el
+     * pago se trata como abandonado.
      *
-     * <p>Casos de uso: tareas programadas: vencimiento de pagos online pendientes
+     * <p>Casos de uso: CU-35; tareas programadas: vencimiento de pagos online pendientes
      * @param activa Adaptador.
-     * @param idPagoPasarela Identificador o null.
+     * @param pago Pago online pendiente.
      * @return resultado o null
      */
-    private ResultadoPasarela consultarSinFallar(PasarelaPago activa, String idPagoPasarela) {
-        if (idPagoPasarela == null) {
-            return null;
-        }
+    private ResultadoPasarela consultarSinFallar(PasarelaPago activa, PagoOnline pago) {
         try {
-            return activa.obtenerResultado(idPagoPasarela);
+            return pago.getIdPagoPasarela() != null ? activa.obtenerResultado(pago.getIdPagoPasarela())
+                    : activa.obtenerResultadoPorReferencia(pago.getReferenciaExterna());
         } catch (RuntimeException ex) {
-            BITACORA.warn("No se pudo consultar el pago {} en la pasarela", idPagoPasarela, ex);
+            BITACORA.warn("No se pudo consultar el pago {} en la pasarela", pago.getReferenciaExterna(), ex);
             return null;
         }
     }
