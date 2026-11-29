@@ -1,0 +1,237 @@
+package ar.edu.ub.club.reservas.ui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
+import ar.edu.ub.club.accesos.dominio.EstadoCuenta;
+import ar.edu.ub.club.agenda.aplicacion.FiltroDisponibilidad;
+import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
+import ar.edu.ub.club.agenda.dominio.ReglaReserva;
+import ar.edu.ub.club.compartido.dominio.RelojSistema;
+import ar.edu.ub.club.compartido.seguridad.ControlAcceso;
+import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
+import ar.edu.ub.club.recursos.aplicacion.ServicioRecursos;
+import ar.edu.ub.club.recursos.dominio.Cancha;
+import ar.edu.ub.club.recursos.dominio.Deporte;
+import ar.edu.ub.club.socios.aplicacion.CriterioBusquedaSocio;
+import ar.edu.ub.club.socios.aplicacion.FichaSocio;
+import ar.edu.ub.club.socios.aplicacion.ServicioSocios;
+import ar.edu.ub.club.socios.dominio.Socio;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+/**
+ * Prueba del presentador de P-19 con una pantalla y fachadas dobles de Mockito (sin Vaadin): filtros iniciales,
+ * rango del calendario, deporte obligatorio, búsqueda de socios activos y texto del socio para P-20.
+ *
+ * <p>Casos de uso: CU-26, CU-28
+ */
+class PresentadorDisponibilidadCanchasTest {
+
+    /** Fachada de recursos simulada. */
+    private ServicioRecursos recursos;
+
+    /** Fachada de agenda simulada. */
+    private ServicioAgenda agenda;
+
+    /** Fachada de socios simulada. */
+    private ServicioSocios socios;
+
+    /** Control de acceso simulado. */
+    private ControlAcceso controlAcceso;
+
+    /** Pantalla simulada. */
+    private PantallaDisponibilidadCanchas pantalla;
+
+    /** Presentador bajo prueba. */
+    private PresentadorDisponibilidadCanchas presentador;
+
+    /**
+     * Arma el presentador con colaboradores simulados.
+     *
+     * <p>Casos de uso: CU-26, CU-28
+     */
+    @BeforeEach
+    void preparar() {
+        recursos = mock(ServicioRecursos.class);
+        agenda = mock(ServicioAgenda.class);
+        socios = mock(ServicioSocios.class);
+        controlAcceso = mock(ControlAcceso.class);
+        pantalla = mock(PantallaDisponibilidadCanchas.class);
+        presentador = new PresentadorDisponibilidadCanchas(recursos, agenda, socios, mock(UsuarioActual.class),
+                controlAcceso);
+        presentador.vincular(pantalla);
+    }
+
+    /**
+     * Crea un deporte simulado.
+     *
+     * <p>Casos de uso: CU-26
+     * @param id identificador
+     * @param activo si está activo
+     * @return deporte
+     */
+    private static Deporte deporte(Long id, boolean activo) {
+        Deporte d = mock(Deporte.class);
+        when(d.getId()).thenReturn(id);
+        when(d.getNombre()).thenReturn("Deporte " + id);
+        when(d.estaActivo()).thenReturn(activo);
+        return d;
+    }
+
+    /**
+     * Crea una cancha simulada disponible del deporte indicado.
+     *
+     * <p>Casos de uso: CU-26
+     * @param id identificador
+     * @param deporte deporte de la cancha
+     * @return cancha
+     */
+    private static Cancha cancha(Long id, Deporte deporte) {
+        Cancha c = mock(Cancha.class);
+        when(c.getId()).thenReturn(id);
+        when(c.getNombre()).thenReturn("Cancha " + id);
+        when(c.getDeporte()).thenReturn(deporte);
+        when(c.estaDisponibleParaReservar()).thenReturn(true);
+        return c;
+    }
+
+    /**
+     * Sin deportes activos, la pantalla deshabilita los filtros y muestra el mensaje del flujo Sin deportes activos.
+     *
+     * <p>Casos de uso: CU-26
+     */
+    @Test
+    void sinDeportesActivosDeshabilitaFiltros() {
+        Deporte inactivo = deporte(1L, false);
+        when(recursos.listarDeportes()).thenReturn(List.of(inactivo));
+
+        presentador.cargar();
+
+        verify(pantalla).mostrarSinDeportes("No hay canchas disponibles para reservar.");
+        verify(pantalla, never()).mostrarFiltros(anyList(), anyList());
+    }
+
+    /**
+     * Al cargar, el combo de canchas trae solo las del primer deporte activo y el calendario va de hoy a hoy +
+     * anticipación máxima.
+     *
+     * <p>Casos de uso: CU-26
+     */
+    @SuppressWarnings("unchecked")
+    @Test
+    void cargaLimitaCanchasAlPrimerDeporteYRangoDesdeHoy() {
+        Deporte inactivo = deporte(1L, false);
+        Deporte tenis = deporte(2L, true);
+        Deporte padel = deporte(3L, true);
+        when(recursos.listarDeportes()).thenReturn(List.of(inactivo, tenis, padel));
+        Cancha deTenis = cancha(10L, tenis);
+        Cancha dePadel = cancha(20L, padel);
+        when(recursos.listarCanchas(null)).thenReturn(List.of(deTenis, dePadel));
+        ReglaReserva regla = mock(ReglaReserva.class);
+        when(regla.getAnticipacionMaximaDias()).thenReturn(14);
+        when(regla.getAnticipacionMinimaHoras()).thenReturn(48);
+        when(agenda.consultarReglas()).thenReturn(regla);
+
+        presentador.cargar();
+
+        ArgumentCaptor<List<OpcionSeleccion>> deportes = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<OpcionSeleccion>> canchas = ArgumentCaptor.forClass(List.class);
+        verify(pantalla).mostrarFiltros(deportes.capture(), canchas.capture());
+        assertEquals(List.of(2L, 3L), deportes.getValue().stream().map(OpcionSeleccion::id).toList());
+        assertEquals(List.of(10L), canchas.getValue().stream().map(OpcionSeleccion::id).toList());
+        LocalDate hoy = LocalDate.now(RelojSistema.ZONA_CLUB);
+        verify(pantalla).mostrarRangoCalendario(hoy, hoy.plusDays(14));
+    }
+
+    /**
+     * Consultar sin deporte marca el campo y no llama a la fachada.
+     *
+     * <p>Casos de uso: CU-26
+     */
+    @Test
+    void consultarExigeDeporte() {
+        FiltroDisponibilidad filtro = new FiltroDisponibilidad();
+        filtro.setFecha(LocalDate.now());
+
+        presentador.alConsultar(filtro);
+
+        verify(pantalla).marcarCampo(eq("idDeporte"), anyString());
+        verify(agenda, never()).consultarDisponibilidad(any());
+    }
+
+    /**
+     * La búsqueda de socios exige de 2 a 60 caracteres.
+     *
+     * <p>Casos de uso: CU-28
+     */
+    @Test
+    void busquedaDeSocioValidaLargo() {
+        CriterioBusquedaSocio corto = new CriterioBusquedaSocio();
+        corto.setTexto(" a ");
+        CriterioBusquedaSocio largo = new CriterioBusquedaSocio();
+        largo.setTexto("x".repeat(61));
+
+        presentador.alBuscarSocio(corto);
+        presentador.alBuscarSocio(largo);
+
+        verify(pantalla, org.mockito.Mockito.times(2)).marcarCampo(eq("texto"), anyString());
+        verify(socios, never()).buscarSocios(any());
+    }
+
+    /**
+     * La búsqueda de socios se limita a los de estado ACTIVA.
+     *
+     * <p>Casos de uso: CU-28
+     */
+    @Test
+    void busquedaDeSocioSoloActivos() {
+        CriterioBusquedaSocio criterio = new CriterioBusquedaSocio();
+        criterio.setTexto(" Pérez ");
+        when(socios.buscarSocios(any())).thenReturn(List.of());
+
+        presentador.alBuscarSocio(criterio);
+
+        ArgumentCaptor<CriterioBusquedaSocio> enviado = ArgumentCaptor.forClass(CriterioBusquedaSocio.class);
+        verify(socios).buscarSocios(enviado.capture());
+        assertEquals("Pérez", enviado.getValue().getTexto());
+        assertEquals(EstadoCuenta.ACTIVA, enviado.getValue().getEstado());
+    }
+
+    /**
+     * Al elegir un turno libre, P-20 recibe el socio como «apellido, nombre (DNI)».
+     *
+     * <p>Casos de uso: CU-28
+     */
+    @Test
+    void turnoElegidoLlevaTextoDelSocio() {
+        Socio socio = mock(Socio.class);
+        when(socio.getId()).thenReturn(5L);
+        when(socio.getDni()).thenReturn("30111222");
+        when(socio.getApellido()).thenReturn("Pérez");
+        when(socio.getNombre()).thenReturn("Ana");
+        when(socio.getEstado()).thenReturn(EstadoCuenta.ACTIVA);
+        FichaSocio ficha = mock(FichaSocio.class);
+        when(ficha.getSocio()).thenReturn(socio);
+        when(socios.consultarSocio(5L)).thenReturn(ficha);
+        FilaTurno turno = new FilaTurno(10L, "Cancha 10", "Tenis", LocalDate.now(), LocalTime.of(18, 0),
+                LocalTime.of(19, 0), "LIBRE", null);
+
+        presentador.alElegirSocio(5L);
+        presentador.alElegirTurno(turno);
+
+        verify(pantalla).abrirConfirmacion(turno, 5L, "Pérez, Ana (30111222)");
+    }
+}

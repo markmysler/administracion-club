@@ -16,13 +16,22 @@ import java.util.List;
 public interface PantallaDisponibilidadCanchas extends PantallaBase {
 
     /**
-     * Muestra los filtros de deporte y cancha.
+     * Muestra los filtros de deporte y cancha, con el primer deporte elegido por omisión.
      *
      * <p>Casos de uso: CU-26
-     * @param deportes deportes activos
-     * @param canchas canchas disponibles
+     * @param deportes deportes activos (el primero queda elegido)
+     * @param canchas canchas disponibles del primer deporte
      */
     void mostrarFiltros(List<OpcionSeleccion> deportes, List<OpcionSeleccion> canchas);
+
+    /**
+     * Sin deportes activos: deshabilita los filtros y «Consultar» y reemplaza la grilla por el mensaje (flujo Sin
+     * deportes activos).
+     *
+     * <p>Casos de uso: CU-26
+     * @param mensaje «No hay canchas disponibles para reservar.»
+     */
+    void mostrarSinDeportes(String mensaje);
 
     /**
      * Reemplaza las opciones del filtro de cancha (al cambiar el deporte).
@@ -33,10 +42,11 @@ public interface PantallaDisponibilidadCanchas extends PantallaBase {
     void mostrarCanchas(List<OpcionSeleccion> opciones);
 
     /**
-     * Acota el calendario a las fechas consultables (anticipación mínima y máxima, RN-13).
+     * Acota el calendario a las fechas consultables (de hoy a hoy + anticipación máxima, RN-13) y propone la
+     * primera.
      *
      * <p>Casos de uso: CU-26
-     * @param desde primera fecha
+     * @param desde primera fecha (hoy, también valor inicial)
      * @param hasta última fecha
      */
     void mostrarRangoCalendario(LocalDate desde, LocalDate hasta);
@@ -80,6 +90,7 @@ public interface PantallaDisponibilidadCanchas extends PantallaBase {
      * <p>Casos de uso: CU-27, CU-28
      * @param turno turno elegido
      * @param idSocio socio elegido por el administrador o {@code null}
+     * @param socio texto del socio elegido, «apellido, nombre (DNI)», o {@code null}
      */
-    void abrirConfirmacion(FilaTurno turno, Long idSocio);
+    void abrirConfirmacion(FilaTurno turno, Long idSocio, String socio);
 }

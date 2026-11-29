@@ -2,6 +2,7 @@ package ar.edu.ub.club.reservas.aplicacion;
 
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
 /**
  * Objeto de datos de la capa de aplicación con los criterios de búsqueda de reservas de P-21 (CU-29) y P-22
@@ -11,6 +12,9 @@ import java.time.LocalDate;
  * <p>Casos de uso: CU-29, CU-31
  */
 public class FiltroReservas {
+
+    /** Amplitud máxima del rango de fechas, en días (P-21 y P-22). */
+    public static final int AMPLITUD_MAXIMA_DIAS = 366;
 
     /** Fecha mínima del turno ({@code null}: sin límite). */
     private LocalDate desde;
@@ -44,7 +48,8 @@ public class FiltroReservas {
 
     /**
      * Si {@code desde} y {@code hasta} están informados y {@code desde} es posterior a {@code hasta}, lanza
-     * {@code ErrorNegocio} (CU-29 FA2, CU-31 FA1).
+     * {@code ErrorNegocio} (CU-29 FA2, CU-31 FA1); si {@code hasta} supera a {@code desde} en más de 366 días, lanza {@code
+     * ErrorNegocio} sobre el campo {@code hasta} (amplitud máxima de P-21 y P-22).
      *
      * <p>Casos de uso: CU-29, CU-31
      * @throws ErrorNegocio si el rango de fechas es inválido
@@ -52,6 +57,9 @@ public class FiltroReservas {
     public void validar() {
         if (desde != null && hasta != null && desde.isAfter(hasta)) {
             throw new ErrorNegocio("La fecha desde no puede ser posterior a la fecha hasta.");
+        }
+        if (desde != null && hasta != null && ChronoUnit.DAYS.between(desde, hasta) > AMPLITUD_MAXIMA_DIAS) {
+            throw new ErrorNegocio("hasta", "El rango de fechas no puede superar los " + AMPLITUD_MAXIMA_DIAS + " días.");
         }
     }
 

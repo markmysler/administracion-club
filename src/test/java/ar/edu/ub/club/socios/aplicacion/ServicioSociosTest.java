@@ -121,7 +121,7 @@ class ServicioSociosTest {
     void registrarSocioRechazaDniRegistrado() {
         DatosSocio datos = new DatosSocio();
         datos.setDni("30111222");
-        datos.setUsername("nuevo_socio");
+        datos.setUsername("nuevo.socio");
         datos.setEmail("nuevo@club.test");
         datos.setClaveInicial("una clave larga y segura");
         when(fachada.contar(any(SocioPorDni.class))).thenReturn(1L);

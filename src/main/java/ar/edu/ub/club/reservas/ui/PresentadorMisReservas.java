@@ -2,6 +2,7 @@ package ar.edu.ub.club.reservas.ui;
 
 import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
+import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.excepciones.ConcurrenciaException;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
 import ar.edu.ub.club.notificaciones.aplicacion.ServicioNotificaciones;
@@ -11,6 +12,7 @@ import ar.edu.ub.club.reservas.dominio.Reserva;
 import ar.edu.ub.club.socios.aplicacion.SocioActual;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
+import java.time.LocalDate;
 
 /**
  * Presentador de la pantalla P-21 (MVP, Vista Pasiva): reservas propias vigentes e históricas con acción de
@@ -41,6 +43,15 @@ public class PresentadorMisReservas extends PresentadorBase<PantallaMisReservas>
     /** Último filtro usado, para recargar después de cancelar o de un conflicto. */
     private FiltroReservas ultimoFiltro;
 
+    /** Reserva que se está cancelando (para volver a mostrar su detalle ante un conflicto); null fuera de esa llamada. */
+    private Long idReservaEnCurso;
+
+    /** Estado del filtro inicial «Vigentes» (CU-29). */
+    static final String ESTADO_VIGENTES = "CONFIRMADA";
+
+    /** Días que abarca el filtro inicial desde hoy (CU-29). */
+    static final int DIAS_FILTRO_INICIAL = 30;
+
     /**
      * Crea el presentador (bean de Spring de alcance de UI).
      *
@@ -61,8 +72,26 @@ public class PresentadorMisReservas extends PresentadorBase<PantallaMisReservas>
     }
 
     /**
+     * Carga inicial de P-21: arma el filtro con estado «Vigentes» (CONFIRMADA) y fechas de hoy a hoy + 30 días (zona
+     * del club), lo muestra con {@code pantalla.mostrarFiltro(desde, hasta, estado)} y llama a {@code
+     * cargar(filtro)}.
+     *
+     * <p>Casos de uso: CU-29
+     */
+    public void cargarInicial() {
+        LocalDate hoy = LocalDate.now(RelojSistema.ZONA_CLUB);
+        FiltroReservas inicial = new FiltroReservas();
+        inicial.setDesde(hoy);
+        inicial.setHasta(hoy.plusDays(DIAS_FILTRO_INICIAL));
+        inicial.setEstado(ESTADO_VIGENTES);
+        pantalla.mostrarFiltro(inicial.getDesde(), inicial.getHasta(), inicial.getEstado());
+        cargar(inicial);
+    }
+
+    /**
      * {@code ServicioReservas.consultarReservasPropias(socioActual.obtener(), filtro): List<Reserva>} → {@code
-     * FilaReserva.desde(r)}; sin reservas lo informa y sugiere reservar (CU-29 FA1).
+     * FilaReserva.desde(r)}; sin reservas lo informa y sugiere reservar (CU-29 FA1). Un rango de más de 366 días lo
+     * rechaza la fachada ({@code FiltroReservas.validar}) y {@code consultar} marca el campo «Hasta».
      *
      * <p>Casos de uso: CU-29, CU-30
      * @param filtro rango de fechas y estado ({@code null}: todas)
@@ -95,22 +124,32 @@ public class PresentadorMisReservas extends PresentadorBase<PantallaMisReservas>
     }
 
     /**
-     * {@code ServicioReservas.cancelarReservaPropia(socioActual.obtener(), idReserva)}; luego {@code
-     * cargar(filtro)}; {@code alConflicto} → «la reserva cambió» y recarga.
+     * {@code ServicioReservas.cancelarReservaPropia(socioActual.obtener(), idReserva)}; si termina bien muestra
+     * «La reserva fue cancelada.», recarga con {@code cargar(filtro)} y vuelve a mostrar el detalle (estado «Cancelada»,
+     * pasos 7 a 9); {@code alConflicto} → el aviso de reserva cambiada, recarga y vuelve a mostrar el detalle con su estado
+     * actual (flujo Reserva modificada por otro usuario).
      *
      * <p>Casos de uso: CU-30
      * @param idReserva reserva a cancelar
      */
     public void alCancelar(Long idReserva) {
-        if (ejecutar(() -> servicioReservas.cancelarReservaPropia(socioActual.obtener(), idReserva))) {
+        idReservaEnCurso = idReserva;
+        boolean cancelada;
+        try {
+            cancelada = ejecutar(() -> servicioReservas.cancelarReservaPropia(socioActual.obtener(), idReserva));
+        } finally {
+            idReservaEnCurso = null;
+        }
+        if (cancelada) {
             pantalla.mostrarMensaje("La reserva fue cancelada.");
-            cargar(ultimoFiltro);
+            recargarConDetalle(idReserva);
         }
     }
 
     /**
-     * Gancho de {@code PresentadorBase} para la {@code ConcurrenciaException} del control optimista: informa que
-     * la reserva cambió y vuelve a cargar (CU-30 FA5).
+     * Gancho de {@code PresentadorBase} para la {@code ConcurrenciaException} del control optimista: informa que la
+     * reserva cambió, vuelve a cargar y, si ocurrió al cancelar, vuelve a mostrar el detalle de esa reserva con
+     * su estado actual (CU-30 FA5).
      *
      * <p>Casos de uso: CU-30
      * @param ex excepción de concurrencia
@@ -118,6 +157,23 @@ public class PresentadorMisReservas extends PresentadorBase<PantallaMisReservas>
     @Override
     protected void alConflicto(ConcurrenciaException ex) {
         pantalla.mostrarError("La reserva cambió mientras la editaba; se muestran los datos actuales.");
+        Long idReserva = idReservaEnCurso;
+        idReservaEnCurso = null;
+        if (idReserva == null) {
+            cargar(ultimoFiltro);
+        } else {
+            recargarConDetalle(idReserva);
+        }
+    }
+
+    /**
+     * Recarga la grilla con el último filtro y vuelve a mostrar el detalle de la reserva (la recarga lo limpia).
+     *
+     * <p>Casos de uso: CU-30
+     * @param idReserva reserva cuyo detalle se muestra
+     */
+    private void recargarConDetalle(Long idReserva) {
         cargar(ultimoFiltro);
+        alVerDetalle(idReserva);
     }
 }

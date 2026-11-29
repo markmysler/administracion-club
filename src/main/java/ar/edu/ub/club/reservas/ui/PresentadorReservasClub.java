@@ -41,6 +41,9 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
     /** Último filtro usado ({@code null} hasta la primera carga, que además muestra los filtros). */
     private FiltroReservas ultimoFiltro;
 
+    /** Reserva que se está cancelando (para volver a mostrar su detalle ante un conflicto); null fuera de esa llamada. */
+    private Long idReservaEnCurso;
+
     /**
      * Crea el presentador (bean de Spring de alcance de UI).
      *
@@ -101,18 +104,39 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
 
     /**
      * {@code ServicioReservas.cancelarReservaAdministrativa(usuarioActual.obtenerAdministrador(), idReserva,
-     * motivo)}; recarga; {@code alConflicto} → «la reserva cambió» y recarga.
+     * motivo)}; si termina bien muestra «La reserva fue cancelada.», recarga la grilla y vuelve a mostrar el detalle (con
+     * quién canceló y el motivo, pasos 6 a 8); {@code alConflicto} → aviso de reserva cambiada, recarga y vuelve a
+     * mostrar el detalle con su estado actual (flujo Reserva modificada por otro usuario). El largo del motivo (3 a
+     * 200 caracteres) lo valida la fachada.
      *
      * <p>Casos de uso: CU-33
      * @param idReserva reserva a cancelar
      * @param motivo motivo obligatorio
      */
     public void alCancelar(Long idReserva, String motivo) {
-        if (ejecutar(() -> servicioReservas.cancelarReservaAdministrativa(usuarioActual.obtenerAdministrador(),
-                idReserva, motivo))) {
-            pantalla.mostrarMensaje("La reserva fue cancelada.");
-            cargar(ultimoFiltro);
+        idReservaEnCurso = idReserva;
+        boolean cancelada;
+        try {
+            cancelada = ejecutar(() -> servicioReservas.cancelarReservaAdministrativa(
+                    usuarioActual.obtenerAdministrador(), idReserva, motivo));
+        } finally {
+            idReservaEnCurso = null;
         }
+        if (cancelada) {
+            pantalla.mostrarMensaje("La reserva fue cancelada.");
+            recargarConDetalle(idReserva);
+        }
+    }
+
+    /**
+     * Recarga la grilla con el último filtro y vuelve a mostrar el detalle de la reserva (la recarga lo limpia).
+     *
+     * <p>Casos de uso: CU-33
+     * @param idReserva reserva cuyo detalle se muestra
+     */
+    private void recargarConDetalle(Long idReserva) {
+        cargar(ultimoFiltro);
+        alSeleccionar(idReserva);
     }
 
     /**
@@ -127,7 +151,8 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
 
     /**
      * Gancho de {@code PresentadorBase} para la {@code ConcurrenciaException} del control optimista: informa que
-     * la reserva cambió y recarga (CU-33 FA4).
+     * que la reserva cambió, recarga la grilla y, si el conflicto ocurrió al cancelar, vuelve a mostrar el detalle de
+     * esa reserva con su estado actual (CU-33 FA4).
      *
      * <p>Casos de uso: CU-33
      * @param ex excepción de concurrencia
@@ -135,6 +160,12 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
     @Override
     protected void alConflicto(ConcurrenciaException ex) {
         pantalla.mostrarError("La reserva cambió mientras la editaba; se muestran los datos actuales.");
-        cargar(ultimoFiltro);
+        Long idReserva = idReservaEnCurso;
+        idReservaEnCurso = null;
+        if (idReserva == null) {
+            cargar(ultimoFiltro);
+        } else {
+            recargarConDetalle(idReserva);
+        }
     }
 }

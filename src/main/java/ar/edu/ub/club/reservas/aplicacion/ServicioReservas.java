@@ -68,6 +68,12 @@ public class ServicioReservas {
     /** Motivo que se registra cuando el socio cancela su propia reserva (CU-30 paso 7). */
     private static final String MOTIVO_CANCELACION_SOCIO = "Cancelada por el socio";
 
+    /** Largo mínimo del motivo de una cancelación administrativa (CU-33 paso 4). */
+    static final int MOTIVO_MINIMO = 3;
+
+    /** Largo máximo del motivo de una cancelación administrativa ({@code reserva.motivo_cancelacion VARCHAR(200)}). */
+    static final int MOTIVO_MAXIMO = 200;
+
     /** Único punto de acceso a la persistencia («Singleton»): {@code get}, {@code put} y los objetos consulta ({@code ReservasPorFiltro}, {@code SocioParaReserva} (FOR UPDATE), {@code ReservasCumplidas}; reglas por {@code get(ReglaReserva.ID_UNICO, ReglaReserva)}). */
     private final FachadaPersistencia fachadaPersistencia;
 
@@ -303,21 +309,28 @@ public class ServicioReservas {
     }
 
     /**
-     * Exige motivo; no está limitada por la anticipación mínima de cancelación (RN-14). Verifica que la reserva siga
-     * vigente, {@code cancelar(motivo, admin, ahora)} y publica {@code ReservaCanceladaEvento} (sec_cu33_p2).
+     * Exige motivo de 3 a 200 caracteres (sin contar los espacios de los extremos); no está limitada por la
+     * anticipación mínima de cancelación (RN-14). Verifica que la reserva siga vigente, {@code cancelar(motivo,
+     * admin, ahora)} y publica {@code ReservaCanceladaEvento} (sec_cu33_p2).
      *
      * <p>Permiso: {@code GESTIONAR_RESERVAS_CLUB}.
      *
      * <p>Casos de uso: CU-33
      * @param admin Cuenta del administrador.
      * @param idReserva Reserva.
-     * @param motivo Motivo obligatorio.
-     * @throws ErrorNegocio si falta el motivo o la reserva no está vigente
+     * @param motivo Motivo obligatorio (3 a 200 caracteres).
+     * @throws ErrorNegocio si falta el motivo, su largo está fuera de 3 a 200 caracteres o la reserva no está
+     *     vigente
      */
     public void cancelarReservaAdministrativa(Administrador admin, Long idReserva, String motivo) {
         controlAcceso.verificar(admin, Permiso.GESTIONAR_RESERVAS_CLUB);
         if (motivo == null || motivo.isBlank()) {
             throw new ErrorNegocio("motivo", "Indique el motivo de la cancelación.");
+        }
+        int largo = motivo.trim().length();
+        if (largo < MOTIVO_MINIMO || largo > MOTIVO_MAXIMO) {
+            throw new ErrorNegocio("motivo", "El motivo debe tener entre " + MOTIVO_MINIMO + " y " + MOTIVO_MAXIMO
+                    + " caracteres.");
         }
         LocalDateTime ahora = reloj.ahora();
         Reserva r = buscarReserva(idReserva);
