@@ -279,9 +279,10 @@ public class ServicioAccesos {
     }
 
     /**
-     * Verifica unicidad de usuario y correo, aplica {@code politicaContrasenas.validar(clave, username)} (longitud
-     * de 15 a 64 caracteres, no figura en la lista de contraseñas prohibidas, distinta del nombre de usuario),
-     * instancia {@code Administrador} (asignación del tipo de cuenta, CU-16), codifica la clave, guarda y audita.
+     * Valida el formato del nombre de usuario (de 4 a 50 letras, dígitos, puntos o guiones,
+     * {@code Usuario.PATRON_USERNAME}) y del correo; verifica unicidad de usuario y correo, aplica
+     * {@code politicaContrasenas.validar(clave, username)} (longitud de 15 a 64 caracteres, no figura en la lista de
+     * contraseñas prohibidas, distinta del nombre de usuario), instancia {@code Administrador} (asignación del tipo de cuenta, CU-16), codifica la clave, guarda y audita.
      *
      * <p>Orden ({@code sec_cu14_p2.puml}): autorizar, política (FA3), unicidad (FA4, CU-16), codificar,
      * {@code new Administrador}, {@code put}, {@code registrar("ALTA")}.
@@ -299,6 +300,9 @@ public class ServicioAccesos {
         String nombre = obligatorio("nombre", datos.getNombre(), "Ingrese el nombre.");
         String apellido = obligatorio("apellido", datos.getApellido(), "Ingrese el apellido.");
         String username = validarUsername(datos.getUsername());
+        if (!username.matches(Usuario.PATRON_USERNAME)) {
+            throw new ErrorNegocio("username", Usuario.MENSAJE_USERNAME);
+        }
         String email = validarEmail(datos.getEmail());
         validarClave("claveInicial", datos.getClaveInicial(), username);
         verificarUsernameLibre(username);

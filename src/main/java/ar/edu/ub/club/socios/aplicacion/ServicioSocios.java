@@ -34,6 +34,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -55,6 +56,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class ServicioSocios {
+
+    /** Formato básico de correo electrónico (07A, P-07). */
+    private static final String PATRON_EMAIL = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$";
+
+    /** Longitud máxima del correo (columna {@code usuario.email}). */
+    private static final int LARGO_MAXIMO_EMAIL = 120;
 
     /** Único punto de acceso a la persistencia («Singleton»): {@code get}, {@code put} y los objetos consulta ({@code SocioPorDni}, {@code SociosPorCriterio}, {@code SociosActivosDeCategoria}, {@code CategoriasSocio}, {@code CategoriaPorNombre}, {@code UsuarioPorUsername}, {@code UsuarioPorEmail}). */
     private final FachadaPersistencia fachadaPersistencia;
@@ -118,7 +125,9 @@ public class ServicioSocios {
     }
 
     /**
-     * Verifica DNI, usuario y correo únicos y categoría activa; aplica {@code politicaContrasenas.validar(clave,
+     * Valida el formato de la cuenta (nombre de usuario de 4 a 50 letras, dígitos, puntos o guiones,
+     * {@code Usuario.PATRON_USERNAME}; correo con formato válido y hasta 120 caracteres, que se guarda en
+     * minúsculas); verifica DNI, usuario y correo únicos y categoría activa; aplica {@code politicaContrasenas.validar(clave,
      * username)} (longitud de 15 a 64 caracteres, no figura en la lista de contraseñas prohibidas, distinta del
      * nombre de usuario) a la contraseña inicial que elige el socio; instancia {@code Socio} (tipo de cuenta Socio,
      * CU-16) con la clave codificada; pide a {@code ServicioGruposFamiliares.crearGrupoUnipersonal} el grupo del que
@@ -142,19 +151,25 @@ public class ServicioSocios {
         exigir(datos.getUsername(), "username", "El nombre de usuario es obligatorio.");
         exigir(datos.getEmail(), "email", "El correo electrónico es obligatorio.");
         exigir(datos.getClaveInicial(), "claveInicial", "La contraseña inicial es obligatoria.");
+        datos.setUsername(datos.getUsername().trim());
+        datos.setEmail(datos.getEmail().trim().toLowerCase(Locale.ROOT));
+        if (!datos.getUsername().matches(Usuario.PATRON_USERNAME)) {
+            throw new ErrorNegocio("username", Usuario.MENSAJE_USERNAME);
+        }
+        if (datos.getEmail().length() > LARGO_MAXIMO_EMAIL || !datos.getEmail().matches(PATRON_EMAIL)) {
+            throw new ErrorNegocio("email", "El correo electrónico no tiene un formato válido.");
+        }
         politicaContrasenas.validar(datos.getClaveInicial(), datos.getUsername());
         if (fachadaPersistencia.contar(new SocioPorDni(recortar(datos.getDni()))) > 0) {
             throw new ErrorNegocio("dni", "El DNI ya pertenece a un socio.");
         }
         CategoriaSocio categoria = categoriaAsignable(datos.getIdCategoria());
-        if (fachadaPersistencia.contar(new UsuarioPorUsername(datos.getUsername().trim())) > 0) {
+        if (fachadaPersistencia.contar(new UsuarioPorUsername(datos.getUsername())) > 0) {
             throw new ErrorNegocio("username", "El nombre de usuario ya está en uso.");
         }
-        if (fachadaPersistencia.contar(new UsuarioPorEmail(datos.getEmail().trim())) > 0) {
+        if (fachadaPersistencia.contar(new UsuarioPorEmail(datos.getEmail())) > 0) {
             throw new ErrorNegocio("email", "El correo electrónico ya está en uso.");
         }
-        datos.setUsername(datos.getUsername().trim());
-        datos.setEmail(datos.getEmail().trim());
         String hash = codificadorClave.codificar(datos.getClaveInicial());
         Socio socio = new Socio(datos, categoria, hash);
         servicioGrupos.crearGrupoUnipersonal(socio);

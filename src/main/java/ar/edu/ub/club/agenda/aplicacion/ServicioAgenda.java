@@ -12,6 +12,7 @@ import ar.edu.ub.club.agenda.dominio.TurnoDisponible;
 import ar.edu.ub.club.agenda.persistencia.FeriadosEntre;
 import ar.edu.ub.club.auditoria.aplicacion.ServicioAuditoria;
 import ar.edu.ub.club.compartido.dominio.ConsultaReservasFuturas;
+import ar.edu.ub.club.compartido.dominio.Formato;
 import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.dominio.ResumenReserva;
 import ar.edu.ub.club.compartido.excepciones.ConfirmacionRequeridaException;
@@ -19,7 +20,6 @@ import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.persistencia.FachadaPersistencia;
 import ar.edu.ub.club.compartido.seguridad.ControlAcceso;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
-import ar.edu.ub.club.compartido.ui.FormatoUI;
 import ar.edu.ub.club.recursos.dominio.Cancha;
 import ar.edu.ub.club.recursos.persistencia.CanchasDeDeporte;
 import java.time.LocalDate;
@@ -276,8 +276,8 @@ public class ServicioAgenda {
         ReglaReserva regla = regla();
         LocalDate hoy = reloj.hoy();
         if (!regla.fechaConsultable(fecha, hoy)) {
-            throw new ErrorNegocio("fecha", "Solo se pueden consultar fechas entre el " + FormatoUI.fecha(hoy)
-                    + " y el " + FormatoUI.fecha(hoy.plusDays(regla.getAnticipacionMaximaDias())) + ".");
+            throw new ErrorNegocio("fecha", "Solo se pueden consultar fechas entre el " + Formato.fecha(hoy)
+                    + " y el " + Formato.fecha(hoy.plusDays(regla.getAnticipacionMaximaDias())) + ".");
         }
         DisponibilidadClub disponibilidad = disponibilidad();
         if (!disponibilidad.atiende(fecha)) {

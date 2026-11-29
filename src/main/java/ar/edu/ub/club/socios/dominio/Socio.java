@@ -30,6 +30,26 @@ public class Socio extends Usuario {
             Permiso.CONSULTAR_DISPONIBILIDAD, Permiso.RESERVAR_ONLINE, Permiso.GESTIONAR_RESERVAS_PROPIAS,
             Permiso.PAGAR_CUOTA_ONLINE, Permiso.CONSULTAR_PAGOS_PROPIOS);
 
+    /** Nombre y apellido: de 1 a 60 letras, espacios, apóstrofos o guiones (07A, P-07). */
+    public static final String PATRON_NOMBRE = "^[\\p{L} '\\-]{1,60}$";
+
+    /** Teléfono opcional: hasta 30 dígitos, espacios, «+» o guiones (07A, P-07). */
+    public static final String PATRON_TELEFONO = "^[0-9 +\\-]{1,30}$";
+
+    /** Longitud máxima de la dirección (columna {@code socio.direccion}). */
+    public static final int LARGO_MAXIMO_DIRECCION = 150;
+
+    /** Mensaje de nombre o apellido inválido ({@code %s}: «nombre» o «apellido»). */
+    public static final String MENSAJE_NOMBRE =
+            "El %s solo admite letras, espacios, apóstrofo y guion (hasta 60 caracteres).";
+
+    /** Mensaje de teléfono inválido. */
+    public static final String MENSAJE_TELEFONO =
+            "El teléfono solo admite dígitos, espacios, «+» y guion (hasta 30 caracteres).";
+
+    /** Mensaje de dirección demasiado larga. */
+    public static final String MENSAJE_DIRECCION = "La dirección admite hasta 150 caracteres.";
+
     /** Documento. */
     private String dni;
 
@@ -215,8 +235,10 @@ public class Socio extends Usuario {
      *
      * <p>Casos de uso: CU-01, CU-02
      * @param datos datos personales
-     * @throws ErrorNegocio si falta un dato obligatorio, el DNI no tiene 7 u 8 dígitos o la fecha de nacimiento
-     *     no es anterior al alta
+     * @throws ErrorNegocio si falta un dato obligatorio, el DNI no tiene 7 u 8 dígitos, el nombre o el apellido
+     *     tienen caracteres que no son letras, espacios, apóstrofos o guiones o más de 60, el teléfono tiene
+     *     caracteres que no son dígitos, espacios, «+» o guiones o más de 30, la dirección supera los 150
+     *     caracteres o la fecha de nacimiento no es anterior al alta
      */
     private void aplicarDatos(DatosSocio datos) {
         String nuevoDni = datos.getDni() == null ? null : datos.getDni().trim();
@@ -226,8 +248,22 @@ public class Socio extends Usuario {
         if (datos.getNombre() == null || datos.getNombre().isBlank()) {
             throw new ErrorNegocio("nombre", "El nombre es obligatorio.");
         }
+        if (!datos.getNombre().trim().matches(PATRON_NOMBRE)) {
+            throw new ErrorNegocio("nombre", MENSAJE_NOMBRE.formatted("nombre"));
+        }
         if (datos.getApellido() == null || datos.getApellido().isBlank()) {
             throw new ErrorNegocio("apellido", "El apellido es obligatorio.");
+        }
+        if (!datos.getApellido().trim().matches(PATRON_NOMBRE)) {
+            throw new ErrorNegocio("apellido", MENSAJE_NOMBRE.formatted("apellido"));
+        }
+        String nuevoTelefono = vacioANulo(datos.getTelefono());
+        if (nuevoTelefono != null && !nuevoTelefono.matches(PATRON_TELEFONO)) {
+            throw new ErrorNegocio("telefono", MENSAJE_TELEFONO);
+        }
+        String nuevaDireccion = vacioANulo(datos.getDireccion());
+        if (nuevaDireccion != null && nuevaDireccion.length() > LARGO_MAXIMO_DIRECCION) {
+            throw new ErrorNegocio("direccion", MENSAJE_DIRECCION);
         }
         if (datos.getFechaNacimiento() == null || !datos.getFechaNacimiento().isBefore(fechaAlta)) {
             throw new ErrorNegocio("fechaNacimiento", "La fecha de nacimiento debe ser anterior a la fecha de alta.");
@@ -236,8 +272,8 @@ public class Socio extends Usuario {
         this.nombre = datos.getNombre().trim();
         this.apellido = datos.getApellido().trim();
         this.fechaNacimiento = datos.getFechaNacimiento();
-        this.telefono = vacioANulo(datos.getTelefono());
-        this.direccion = vacioANulo(datos.getDireccion());
+        this.telefono = nuevoTelefono;
+        this.direccion = nuevaDireccion;
     }
 
     /**
