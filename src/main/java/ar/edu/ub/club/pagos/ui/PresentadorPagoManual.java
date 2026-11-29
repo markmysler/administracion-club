@@ -30,6 +30,18 @@ import java.util.Optional;
 @UIScope
 public class PresentadorPagoManual extends PresentadorBase<PantallaPagoManual> {
 
+    /** Campo de búsqueda del grupo (parámetro {@code texto} de {@code alBuscarGrupo}). */
+    static final String CAMPO_BUSQUEDA = "texto";
+
+    /** Mensaje del campo de búsqueda fuera de rango. */
+    static final String MENSAJE_BUSQUEDA = "Ingrese entre 2 y 60 caracteres";
+
+    /** Largo mínimo del texto de búsqueda. */
+    private static final int MINIMO_BUSQUEDA = 2;
+
+    /** Largo máximo del texto de búsqueda. */
+    private static final int MAXIMO_BUSQUEDA = 60;
+
     /** Fachada de pagos. */
     private final ServicioPagos servicioPagos;
 
@@ -86,12 +98,19 @@ public class PresentadorPagoManual extends PresentadorBase<PantallaPagoManual> {
 
     /**
      * Busca grupos vigentes (pasos 1 y 2): {@code ServicioGruposFamiliares.buscarGrupos(new
-     * CriterioBusquedaGrupo(texto, true))} → {@code FilaGrupo}. Sin resultados: «No hay coincidencias» (FA1).
+     * CriterioBusquedaGrupo(texto, true))} → {@code FilaGrupo}. Sin resultados: «No hay coincidencias» (FA1). El
+     * texto es obligatorio y debe tener entre 2 y 60 caracteres: si no los cumple, marca el campo con {@code
+     * marcarCampo("texto", …)} y no llama a la fachada.
      *
      * <p>Casos de uso: CU-36
      * @param texto DNI o nombre
      */
     public void alBuscarGrupo(String texto) {
+        int largo = texto == null ? 0 : texto.strip().length();
+        if (largo < MINIMO_BUSQUEDA || largo > MAXIMO_BUSQUEDA) {
+            pantalla.marcarCampo(CAMPO_BUSQUEDA, MENSAJE_BUSQUEDA);
+            return;
+        }
         consultar(() -> servicioGruposFamiliares.buscarGrupos(new CriterioBusquedaGrupo(texto, true)))
                 .map(resumenes -> resumenes.stream().map(FilaGrupo::desde).toList())
                 .ifPresent(filas -> {

@@ -17,4 +17,11 @@ public interface PantallaConfiguracionClub extends PantallaBase {
      * @param datos datos a mostrar
      */
     void mostrarDatos(DatosConfiguracionClub datos);
+
+    /**
+     * Actualiza el nombre del club en el encabezado de {@code DisposicionPrincipal} después de guardar (paso 7).
+     *
+     * <p>Casos de uso: CU-41
+     */
+    void actualizarNombreClub();
 }

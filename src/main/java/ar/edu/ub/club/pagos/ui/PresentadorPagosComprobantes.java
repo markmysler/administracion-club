@@ -83,10 +83,37 @@ public class PresentadorPagosComprobantes extends PresentadorBase<PantallaPagosC
      * carga el saldo de su grupo con {@code ServicioSocios.consultarPerfilPropio(socio)} y {@code cargarSaldo};
      * si es administrador y filtró un grupo, carga el saldo de ese grupo (paso 5).
      *
+     * Sin resultados informa «Ningún pago cumple el filtro» (flujo Filtro inválido o sin resultados), salvo que el
+     * filtro no tenga ningún criterio («No hay pagos registrados»).
+     *
      * <p>Casos de uso: CU-05, CU-37
      * @param filtro período, estado y grupo (este último solo del administrador)
      */
     public void cargar(FiltroPagos filtro) {
+        cargar(filtro, sinFiltro(filtro));
+    }
+
+    /**
+     * Carga de la vista (pasos 1 a 5): igual que {@link #cargar(FiltroPagos)}, pero si el filtro inicial solo trae
+     * el rango de fechas por omisión (sin período, estado ni grupo) y no hay pagos, informa «No hay pagos
+     * registrados» (flujo Sin pagos) en lugar de «Ningún pago cumple el filtro».
+     *
+     * <p>Casos de uso: CU-05, CU-37
+     * @param filtro filtro inicial de la vista (rango por omisión o período recibido de P-25)
+     */
+    public void cargarInicial(FiltroPagos filtro) {
+        cargar(filtro, filtro == null || (filtro.getPeriodo() == null && filtro.getEstado() == null
+                && filtro.getIdGrupo() == null));
+    }
+
+    /**
+     * Carga el listado y el saldo; si no hay pagos elige el mensaje de FA1 o FA2.
+     *
+     * <p>Casos de uso: CU-05, CU-37
+     * @param filtro filtro de pagos
+     * @param sinPagosRegistrados true para informar «No hay pagos registrados» (FA1) si no hay resultados
+     */
+    private void cargar(FiltroPagos filtro, boolean sinPagosRegistrados) {
         Usuario usuario = usuarioActual.obtener();
         boolean esSocio = controlAcceso.tienePermiso(usuario, Permiso.CONSULTAR_PAGOS_PROPIOS);
         pantalla.mostrarFiltroGrupo(!esSocio);
@@ -94,7 +121,7 @@ public class PresentadorPagosComprobantes extends PresentadorBase<PantallaPagosC
             List<FilaPago> filas = pagos.stream().map(FilaPago::desde).toList();
             pantalla.mostrarPagos(filas);
             if (filas.isEmpty()) {
-                pantalla.mostrarMensaje(sinFiltro(filtro) ? "No hay pagos registrados"
+                pantalla.mostrarMensaje(sinPagosRegistrados ? "No hay pagos registrados"
                         : "Ningún pago cumple el filtro");
             }
         });
