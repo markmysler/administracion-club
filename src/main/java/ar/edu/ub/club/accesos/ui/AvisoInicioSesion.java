@@ -14,10 +14,18 @@ import java.util.Optional;
  */
 public enum AvisoInicioSesion {
 
-    /** Cierre de sesión pedido por el usuario (CU-12 paso 5) o por la modificación de su propia cuenta (CU-15). */
+    /**
+     * Cierre de sesión pedido por el usuario (CU-12 paso 5) o por la modificación de su propia cuenta (CU-15).
+     *
+     * <p>Casos de uso: CU-12, CU-15
+     */
     SESION_CERRADA("sesion-cerrada", "Sesión cerrada"),
 
-    /** Desactivación de la propia cuenta (CU-17, flujo Desactivación de la propia cuenta). */
+    /**
+     * Desactivación de la propia cuenta (CU-17, flujo Desactivación de la propia cuenta).
+     *
+     * <p>Casos de uso: CU-17
+     */
     CUENTA_DESACTIVADA("cuenta-desactivada", "Su cuenta fue desactivada");
 
     /** Nombre del parámetro de consulta de la ruta {@code inicio-sesion}. */
