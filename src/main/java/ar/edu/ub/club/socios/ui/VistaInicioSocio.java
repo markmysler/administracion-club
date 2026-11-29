@@ -92,7 +92,8 @@ public class VistaInicioSocio extends VistaProtegida implements PantallaInicioSo
     }
 
     /**
-     * Muestra el resumen del perfil.
+     * Muestra el resumen del perfil (hasta 5 próximas reservas); una cuota VENCIDA se muestra en rojo y con texto
+     * (07A, P-05).
      *
      * <p>Casos de uso: CU-05, CU-29
      * @param resumen modelo de vista del perfil
@@ -104,6 +105,12 @@ public class VistaInicioSocio extends VistaProtegida implements PantallaInicioSo
         cuota.setText(vigente == null ? "Sin cuotas emitidas."
                 : "Período " + vigente.periodo() + ": " + vigente.estado() + " · a pagar "
                         + FormatoUI.dinero(vigente.importeAPagar()) + " · vence " + FormatoUI.fecha(vigente.fechaVencimiento()));
+        boolean vencida = vigente != null && "VENCIDA".equals(vigente.estado());
+        if (vencida) {
+            cuota.getStyle().set("color", "var(--lumo-error-text-color)");
+        } else {
+            cuota.getStyle().remove("color");
+        }
         reservas.mostrar(resumen.proximasReservas());
         sinReservas.setVisible(resumen.proximasReservas().isEmpty());
     }

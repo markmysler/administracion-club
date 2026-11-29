@@ -20,6 +20,9 @@ import java.util.Objects;
 @UIScope
 public class PresentadorAsociarSocio extends PresentadorBase<PantallaAsociarSocio> {
 
+    /** Mensaje de texto de búsqueda fuera de rango (07A P-12: obligatorio, de 2 a 60 caracteres). */
+    static final String MENSAJE_TEXTO = "Ingrese de 2 a 60 caracteres (DNI o nombre del titular) para buscar.";
+
     /** Fachada de grupos. */
     private final ServicioGruposFamiliares servicioGruposFamiliares;
 
@@ -61,13 +64,20 @@ public class PresentadorAsociarSocio extends PresentadorBase<PantallaAsociarSoci
 
     /**
      * {@code ServicioGruposFamiliares.buscarGrupos(new CriterioBusquedaGrupo(texto, true))} → {@code FilaGrupo}
-     * (sin el grupo actual del socio) → {@code mostrarGrupos}; sin coincidencias lo informa (FA1).
+     * (sin el grupo actual del socio) → {@code mostrarGrupos}; sin coincidencias lo informa (FA1). El texto es
+     * obligatorio y, sin los espacios de los extremos, debe tener de 2 a 60 caracteres (07A P-12); si no, marca el
+     * campo {@code texto} y no llama a la fachada.
      *
      * <p>Casos de uso: CU-07
      * @param texto DNI o nombre del titular o de un integrante
      */
     public void alBuscar(String texto) {
-        consultar(() -> servicioGruposFamiliares.buscarGrupos(new CriterioBusquedaGrupo(texto, true)).stream()
+        String recortado = texto == null ? "" : texto.trim();
+        if (recortado.length() < 2 || recortado.length() > 60) {
+            pantalla.marcarCampo("texto", MENSAJE_TEXTO);
+            return;
+        }
+        consultar(() -> servicioGruposFamiliares.buscarGrupos(new CriterioBusquedaGrupo(recortado, true)).stream()
                 .map(FilaGrupo::desde).filter(f -> !Objects.equals(f.idGrupo(), idGrupoActual)).toList())
                 .ifPresent(filas -> {
                     pantalla.mostrarGrupos(filas);

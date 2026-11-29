@@ -111,8 +111,16 @@ public class VistaFormularioSocio extends VistaProtegida implements PantallaForm
         formulario.vincular(direccion, "direccion",
                 List.of(new StringLengthValidator("La dirección admite hasta 150 caracteres.", 0, 150)));
         email.setMaxLength(120);
-        formulario.vincular(email, "email", List.of(new EmailValidator("El correo no tiene un formato válido."),
-                new StringLengthValidator("El correo admite hasta 120 caracteres.", 0, 120)));
+        EmailValidator formatoCorreo = new EmailValidator("El correo no tiene un formato válido.");
+        StringLengthValidator largoCorreo = new StringLengthValidator("El correo admite hasta 120 caracteres.", 0, 120);
+        com.vaadin.flow.data.binder.Validator<String> correoSiVisible = (v, c) -> {
+            if (!email.isVisible()) {
+                return com.vaadin.flow.data.binder.ValidationResult.ok();
+            }
+            com.vaadin.flow.data.binder.ValidationResult formato = formatoCorreo.apply(v, c);
+            return formato.isError() ? formato : largoCorreo.apply(v, c);
+        };
+        formulario.vincular(email, "email", List.of(correoSiVisible));
         formulario.vincular(categoria, "idCategoria",
                 List.of(com.vaadin.flow.data.binder.Validator.from(Objects::nonNull, "Debe elegir una categoría.")));
         formulario.vincular(username, "username", List.of(com.vaadin.flow.data.binder.Validator.<String>from(
@@ -170,8 +178,9 @@ public class VistaFormularioSocio extends VistaProtegida implements PantallaForm
     }
 
     /**
-     * Carga los datos en el formulario; en la modificación oculta usuario, correo y contraseña (se modifican con
-     * CU-15).
+     * Carga los datos en el formulario; en la modificación oculta usuario, correo y contraseña (el grupo «Cuenta de
+     * acceso» no se muestra, 07A P-07 modificación; se modifican con CU-15). Con el correo oculto sus validadores no
+     * se aplican, para que no impidan guardar.
      *
      * <p>Casos de uso: CU-01, CU-02, CU-16
      * @param datos datos a mostrar
@@ -182,7 +191,7 @@ public class VistaFormularioSocio extends VistaProtegida implements PantallaForm
         titulo.setText(esAlta ? "Registrar socio" : "Modificar socio");
         username.setVisible(esAlta);
         claveInicial.setVisible(esAlta);
-        email.setReadOnly(!esAlta);
+        email.setVisible(esAlta);
         formulario.cargar(datos);
         formulario.setVisible(true);
     }

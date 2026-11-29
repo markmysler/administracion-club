@@ -19,6 +19,10 @@ import com.vaadin.flow.spring.annotation.UIScope;
 @UIScope
 public class PresentadorInicioSocio extends PresentadorBase<PantallaInicioSocio> {
 
+    /** Aviso de cuota vencida de P-05 (07A, RN-11). */
+    static final String AVISO_CUOTA_VENCIDA =
+            "Su grupo tiene una cuota vencida: no podrá registrar reservas nuevas hasta pagarla";
+
     /** Fachada de socios. */
     private final ServicioSocios servicioSocios;
 
@@ -39,13 +43,20 @@ public class PresentadorInicioSocio extends PresentadorBase<PantallaInicioSocio>
 
     /**
      * Carga el resumen: {@code ServicioSocios.consultarPerfilPropio(socioActual.obtener())} →
-     * {@code ResumenPerfil.desde(perfil)} → {@code mostrarResumen}.
+     * {@code ResumenPerfil.desde(perfil)} (hasta 5 próximas reservas) → {@code mostrarResumen}. Si la cuota vigente
+     * está VENCIDA muestra el aviso «Su grupo tiene una cuota vencida: no podrá registrar reservas nuevas hasta
+     * pagarla» (07A P-05, RN-11).
      *
      * <p>Casos de uso: CU-05
      */
     public void cargar() {
         consultar(() -> ResumenPerfil.desde(servicioSocios.consultarPerfilPropio(socioActual.obtener())))
-                .ifPresent(pantalla::mostrarResumen);
+                .ifPresent(resumen -> {
+                    pantalla.mostrarResumen(resumen);
+                    if (resumen.cuotaVigente() != null && "VENCIDA".equals(resumen.cuotaVigente().estado())) {
+                        pantalla.mostrarError(AVISO_CUOTA_VENCIDA);
+                    }
+                });
     }
 
     /**

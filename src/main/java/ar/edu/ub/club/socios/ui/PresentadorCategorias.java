@@ -1,5 +1,6 @@
 package ar.edu.ub.club.socios.ui;
 
+import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
 import ar.edu.ub.club.socios.aplicacion.DatosCategoria;
 import ar.edu.ub.club.socios.aplicacion.ServicioSocios;
@@ -58,20 +59,35 @@ public class PresentadorCategorias extends PresentadorBase<PantallaCategorias> {
 
     /**
      * {@code ServicioSocios.registrarCategoria(datos)} o {@code modificarCategoria(idCategoria, datos)}; luego
-     * {@code cargar()} e informa que los importes rigen desde la próxima cuota (RN-08).
+     * {@code cargar()} e informa que los importes rigen desde la próxima cuota (RN-08). Si la fachada lanza
+     * {@code ErrorNegocio} en el campo {@code activa} (categoría en uso por socios activos), muestra el mensaje con
+     * la cantidad de socios ({@code mostrarError}) y vuelve a marcar la casilla «Activa» ({@code marcarActiva},
+     * CU-06 flujo Categoría en uso, 07A P-10).
      *
      * <p>Casos de uso: CU-06
      * @param idCategoria categoría modificada o {@code null} para el alta
      * @param datos datos del formulario
      */
     public void alGuardar(Long idCategoria, DatosCategoria datos) {
+        ErrorNegocio[] enUso = new ErrorNegocio[1];
         boolean guardada = ejecutar(() -> {
-            if (idCategoria == null) {
-                servicioSocios.registrarCategoria(datos);
-            } else {
-                servicioSocios.modificarCategoria(idCategoria, datos);
+            try {
+                if (idCategoria == null) {
+                    servicioSocios.registrarCategoria(datos);
+                } else {
+                    servicioSocios.modificarCategoria(idCategoria, datos);
+                }
+            } catch (ErrorNegocio ex) {
+                if ("activa".equals(ex.getCampo())) {
+                    enUso[0] = ex;
+                }
+                throw ex;
             }
         });
+        if (enUso[0] != null) {
+            pantalla.mostrarError(enUso[0].getMensaje());
+            pantalla.marcarActiva();
+        }
         if (guardada) {
             cargar();
             pantalla.mostrarMensaje("Categoría guardada. Los importes se aplican desde la próxima cuota emitida.");
