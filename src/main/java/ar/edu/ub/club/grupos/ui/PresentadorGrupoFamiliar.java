@@ -51,7 +51,8 @@ public class PresentadorGrupoFamiliar extends PresentadorBase<PantallaGrupoFamil
 
     /**
      * {@code ServicioGruposFamiliares.buscarGrupos(new CriterioBusquedaGrupo(texto, null))} →
-     * {@code FilaGrupo.desde(r)} → {@code mostrarGrupos}; sin coincidencias lo informa (CU-10 FA1).
+     * {@code FilaGrupo.desde(r)} → {@code mostrarGrupos}; sin coincidencias lo informa (CU-10 FA1); con un único
+     * resultado además abre su detalle ({@code cargar}, 07A P-11).
      *
      * <p>Casos de uso: CU-10
      * @param texto DNI o nombre de un integrante o del titular
@@ -62,6 +63,8 @@ public class PresentadorGrupoFamiliar extends PresentadorBase<PantallaGrupoFamil
                     pantalla.mostrarGrupos(filas);
                     if (filas.isEmpty()) {
                         pantalla.mostrarMensaje("No hay grupos que coincidan con la búsqueda.");
+                    } else if (filas.size() == 1) {
+                        cargar(filas.get(0).idGrupo());
                     }
                 });
     }
@@ -81,32 +84,43 @@ public class PresentadorGrupoFamiliar extends PresentadorBase<PantallaGrupoFamil
 
     /**
      * {@code ServicioGruposFamiliares.cambiarTitular(idGrupo, idNuevoTitular)} → {@code mostrarGrupo} (la vista ya
-     * pidió la confirmación con {@code DialogoConfirmacion}).
+     * pidió la confirmación con {@code DialogoConfirmacion}). Si la fachada rechaza el cambio (por ejemplo, el
+     * integrante fue desactivado o quitado entretanto), muestra el motivo y recarga el grupo para volver a ofrecer
+     * la lista (CU-08 FA2, 07A P-11).
      *
      * <p>Casos de uso: CU-08
      * @param idNuevoTitular integrante elegido
      */
     public void alCambiarTitular(Long idNuevoTitular) {
-        consultar(() -> FichaGrupo.desde(servicioGruposFamiliares.cambiarTitular(idGrupo, idNuevoTitular)))
-                .ifPresent(ficha -> {
-                    pantalla.mostrarGrupo(ficha);
-                    pantalla.mostrarMensaje("Titular cambiado: " + ficha.titular() + " es el responsable de la cuota.");
-                });
+        Optional<FichaGrupo> resultado = consultar(
+                () -> FichaGrupo.desde(servicioGruposFamiliares.cambiarTitular(idGrupo, idNuevoTitular)));
+        resultado.ifPresent(ficha -> {
+            pantalla.mostrarGrupo(ficha);
+            pantalla.mostrarMensaje("Titular cambiado: " + ficha.titular() + " es el responsable de la cuota.");
+        });
+        if (resultado.isEmpty()) {
+            cargar(idGrupo);
+        }
     }
 
     /**
      * {@code ServicioGruposFamiliares.quitarSocio(idGrupo, idSocio)} → {@code mostrarGrupo} (la vista ya pidió la
-     * confirmación).
+     * confirmación). Si la fachada lo rechaza (grupo unipersonal, socio que ya no pertenece o titular), muestra el
+     * motivo y recarga el grupo (CU-09, 07A P-11).
      *
      * <p>Casos de uso: CU-09
      * @param idSocio integrante a quitar
      */
     public void alQuitar(Long idSocio) {
-        consultar(() -> FichaGrupo.desde(servicioGruposFamiliares.quitarSocio(idGrupo, idSocio)))
-                .ifPresent(ficha -> {
-                    pantalla.mostrarGrupo(ficha);
-                    pantalla.mostrarMensaje("Integrante quitado: pasó a un grupo unipersonal propio.");
-                });
+        Optional<FichaGrupo> resultado = consultar(
+                () -> FichaGrupo.desde(servicioGruposFamiliares.quitarSocio(idGrupo, idSocio)));
+        resultado.ifPresent(ficha -> {
+            pantalla.mostrarGrupo(ficha);
+            pantalla.mostrarMensaje("Integrante quitado: pasó a un grupo unipersonal propio.");
+        });
+        if (resultado.isEmpty()) {
+            cargar(idGrupo);
+        }
     }
 
     /**

@@ -73,6 +73,18 @@ public class VistaFichaSocio extends VistaProtegida implements PantallaFichaSoci
     /** Botón de baja (oculto si el socio ya está inactivo). */
     private final Button desactivar;
 
+    /** Botón «Modificar» (oculto si el socio está inactivo, 07A P-08). */
+    private final Button modificar;
+
+    /** Botón «Modificar acceso» (oculto si el socio está inactivo, 07A P-08). */
+    private final Button acceso;
+
+    /** Botón «Asociar a grupo familiar» (oculto si el socio está inactivo, 07A P-08). */
+    private final Button asociar;
+
+    /** Indicación «Socio dado de baja» (visible solo si el socio está inactivo, CU-03 FA1). */
+    private final Paragraph dadoDeBaja = new Paragraph("Socio dado de baja");
+
     /** Socio mostrado (para recargar al resolverse un diálogo). */
     private Long idSocio;
 
@@ -104,15 +116,17 @@ public class VistaFichaSocio extends VistaProtegida implements PantallaFichaSoci
         reservas.agregarColumna("Fecha", f -> FormatoUI.fecha(f.fecha()));
         reservas.agregarColumna("Horario", f -> FormatoUI.hora(f.horaInicio()) + " a " + FormatoUI.hora(f.horaFin()));
         reservas.agregarColumna("Cancha", FilaResumenReserva::cancha);
-        Button modificar = new Button("Modificar", e -> presentador.alModificar());
-        Button acceso = new Button("Modificar acceso", e -> presentador.alModificarAcceso());
+        modificar = new Button("Modificar", e -> presentador.alModificar());
+        acceso = new Button("Modificar acceso", e -> presentador.alModificarAcceso());
         Button grupo = new Button("Ver grupo", e -> presentador.alVerGrupo());
-        Button asociar = new Button("Asociar a grupo familiar", e -> presentador.alAsociarAGrupo());
+        asociar = new Button("Asociar a grupo familiar", e -> presentador.alAsociarAGrupo());
         desactivar = new Button("Desactivar socio", e -> presentador.alDesactivar());
         desactivar.addThemeVariants(ButtonVariant.LUMO_ERROR);
         HorizontalLayout acciones = new HorizontalLayout(modificar, acceso, grupo, asociar, desactivar);
         acciones.setWrap(true);
-        getContent().add(titulo, datos, acciones, new H3("Grupo familiar"), integrantes, new H3("Cuotas del grupo"),
+        dadoDeBaja.getStyle().set("color", "var(--lumo-secondary-text-color)").set("font-weight", "bold");
+        dadoDeBaja.setVisible(false);
+        getContent().add(titulo, datos, dadoDeBaja, acciones, new H3("Grupo familiar"), integrantes, new H3("Cuotas del grupo"),
                 sinCuotas, cuotas, new H3("Reservas futuras"), sinReservas, reservas);
     }
 
@@ -141,7 +155,8 @@ public class VistaFichaSocio extends VistaProtegida implements PantallaFichaSoci
     }
 
     /**
-     * Muestra la ficha.
+     * Muestra la ficha. Si el socio está inactivo oculta «Modificar», «Modificar acceso», «Asociar a grupo
+     * familiar» y «Desactivar socio» y muestra «Socio dado de baja» (07A P-08, CU-03 FA1).
      *
      * <p>Casos de uso: CU-02, CU-03, CU-04, CU-07
      * @param detalle modelo de vista de la ficha
@@ -159,7 +174,12 @@ public class VistaFichaSocio extends VistaProtegida implements PantallaFichaSoci
         reservas.mostrar(detalle.reservasFuturas());
         sinCuotas.setVisible(detalle.cuotas().isEmpty());
         sinReservas.setVisible(detalle.reservasFuturas().isEmpty());
-        desactivar.setVisible("ACTIVA".equals(detalle.estado()));
+        boolean activo = "ACTIVA".equals(detalle.estado());
+        desactivar.setVisible(activo);
+        modificar.setVisible(activo);
+        acceso.setVisible(activo);
+        asociar.setVisible(activo);
+        dadoDeBaja.setVisible(!activo);
     }
 
     /**

@@ -1,5 +1,6 @@
 package ar.edu.ub.club.socios.ui;
 
+import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
 import ar.edu.ub.club.socios.aplicacion.DatosSocio;
@@ -32,6 +33,9 @@ public class PresentadorFormularioSocio extends PresentadorBase<PantallaFormular
     /** Socio que se modifica ({@code null} en el alta). */
     private Long idSocio;
 
+    /** Categoría actual del socio que se modifica ({@code null} en el alta); se conserva al recargar opciones. */
+    private CategoriaSocio categoriaActual;
+
     /**
      * Crea el presentador (inyección por constructor).
      *
@@ -52,6 +56,7 @@ public class PresentadorFormularioSocio extends PresentadorBase<PantallaFormular
      */
     public void cargar(Long idSocio) {
         this.idSocio = idSocio;
+        this.categoriaActual = null;
         Optional<List<CategoriaSocio>> categorias = consultar(servicioSocios::listarCategoriasActivas);
         if (categorias.isEmpty()) {
             return;
@@ -69,30 +74,59 @@ public class PresentadorFormularioSocio extends PresentadorBase<PantallaFormular
         Optional<FichaSocio> ficha = consultar(() -> servicioSocios.consultarSocio(idSocio));
         if (ficha.isPresent()) {
             DatosSocio datos = DatosSocio.desde(ficha.get().getSocio());
-            pantalla.mostrarCategorias(opcionesDe(categorias.get(), ficha.get().getSocio().getCategoria()));
+            categoriaActual = ficha.get().getSocio().getCategoria();
+            pantalla.mostrarCategorias(opcionesDe(categorias.get(), categoriaActual));
             pantalla.mostrarFormulario(datos, false);
         }
     }
 
     /**
      * Alta: {@code ServicioSocios.registrarSocio(datos)}; modificación: {@code ServicioSocios.modificarSocio(idSocio,
-     * datos)}; luego informa y navega a la ficha ({@code socios/ficha/id}).
+     * datos)}; luego informa y navega a la ficha ({@code socios/ficha/id}). Si la fachada lanza {@code ErrorNegocio}
+     * en el campo {@code idCategoria} (la categoría elegida fue desactivada), además de marcar el campo vuelve a
+     * cargar las categorías activas en el selector (CU-01 FA6, CU-02 FA5: «actualiza la lista»).
      *
      * <p>Casos de uso: CU-01, CU-02, CU-16
      * @param datos datos leídos del formulario (ya validados en su formato por {@code FormularioEntidad.leer()})
      */
     public void alGuardar(DatosSocio datos) {
+        boolean[] categoriaNoDisponible = {false};
         if (idSocio == null) {
-            consultar(() -> servicioSocios.registrarSocio(datos)).ifPresent(socio -> {
-                pantalla.mostrarMensaje("Socio registrado.");
-                pantalla.navegarA("socios/ficha/" + socio.getId());
-            });
+            consultar(() -> detectarCategoria(() -> servicioSocios.registrarSocio(datos), categoriaNoDisponible))
+                    .ifPresent(socio -> {
+                        pantalla.mostrarMensaje("Socio registrado.");
+                        pantalla.navegarA("socios/ficha/" + socio.getId());
+                    });
         } else {
-            consultar(() -> servicioSocios.modificarSocio(idSocio, datos)).ifPresent(socio -> {
-                pantalla.mostrarMensaje("Datos del socio guardados. Si cambió la categoría, el nuevo importe se "
-                        + "aplica desde la próxima cuota emitida.");
-                pantalla.navegarA("socios/ficha/" + socio.getId());
-            });
+            consultar(() -> detectarCategoria(() -> servicioSocios.modificarSocio(idSocio, datos),
+                    categoriaNoDisponible)).ifPresent(socio -> {
+                        pantalla.mostrarMensaje("Datos del socio guardados. Si cambió la categoría, el nuevo importe "
+                                + "se aplica desde la próxima cuota emitida.");
+                        pantalla.navegarA("socios/ficha/" + socio.getId());
+                    });
+        }
+        if (categoriaNoDisponible[0]) {
+            consultar(servicioSocios::listarCategoriasActivas)
+                    .ifPresent(activas -> pantalla.mostrarCategorias(opcionesDe(activas, categoriaActual)));
+        }
+    }
+
+    /**
+     * Ejecuta la llamada a la fachada y, si lanza {@code ErrorNegocio} en el campo {@code idCategoria}, lo registra
+     * en la bandera antes de relanzarlo para que {@code PresentadorBase} marque el campo.
+     *
+     * <p>Casos de uso: CU-01, CU-02
+     * @param llamada llamada a la fachada
+     * @param categoriaNoDisponible bandera que se pone en {@code true} ante ese error
+     * @param <R> tipo del resultado
+     * @return el resultado de la llamada
+     */
+    private static <R> R detectarCategoria(java.util.function.Supplier<R> llamada, boolean[] categoriaNoDisponible) {
+        try {
+            return llamada.get();
+        } catch (ErrorNegocio ex) {
+            categoriaNoDisponible[0] = "idCategoria".equals(ex.getCampo());
+            throw ex;
         }
     }
 

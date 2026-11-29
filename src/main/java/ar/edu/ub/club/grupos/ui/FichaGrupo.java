@@ -38,4 +38,28 @@ public record FichaGrupo(Long id, LocalDate fechaCreacion, boolean vigente, Stri
                 grupo.getTitular() == null ? "" : grupo.getTitular().nombreCompleto(),
                 detalle.getImporteProximaCuota(), integrantes);
     }
+
+    /**
+     * Indica si la fila ofrece «Designar titular»: solo en un grupo vigente y para un integrante activo que no es
+     * el titular actual (07A P-11, CU-08; la fachada lo vuelve a verificar al confirmar).
+     *
+     * <p>Casos de uso: CU-08, CU-10
+     * @param fila integrante de la grilla
+     * @return true si se muestra la acción
+     */
+    public boolean admiteDesignarTitular(FilaIntegrante fila) {
+        return vigente && !fila.esTitular() && "ACTIVA".equals(fila.estado());
+    }
+
+    /**
+     * Indica si la fila ofrece «Quitar del grupo»: solo en un grupo vigente con más de un integrante y para un
+     * integrante que no es el titular (07A P-11, CU-09; la fachada lo vuelve a verificar al confirmar).
+     *
+     * <p>Casos de uso: CU-09, CU-10
+     * @param fila integrante de la grilla
+     * @return true si se muestra la acción
+     */
+    public boolean admiteQuitar(FilaIntegrante fila) {
+        return vigente && !fila.esTitular() && integrantes.size() > 1;
+    }
 }

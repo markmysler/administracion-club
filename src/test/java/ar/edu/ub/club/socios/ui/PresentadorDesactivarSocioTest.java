@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ar.edu.ub.club.compartido.dominio.ResultadoBaja;
@@ -42,6 +44,9 @@ class PresentadorDesactivarSocioTest {
         /** Si se cerró con éxito. */
         private boolean cerrado;
 
+        /** Candidatos recibidos en el último {@code mostrarAfectadas}. */
+        private List<OpcionSeleccion> candidatos;
+
         /**
          * Registra el socio (sin uso en las aserciones).
          *
@@ -63,6 +68,7 @@ class PresentadorDesactivarSocioTest {
         @Override
         public void mostrarAfectadas(List<FilaResumenReserva> reservas, List<OpcionSeleccion> candidatosTitular) {
             this.afectadas = reservas;
+            this.candidatos = candidatosTitular;
         }
 
         /**
@@ -147,5 +153,68 @@ class PresentadorDesactivarSocioTest {
 
         presentador.alConfirmar(2L);
         assertTrue(pantalla.cerrado);
+    }
+
+    /**
+     * Si al abrir la fachada informa que el socio ya está inactivo, el diálogo se cierra para que P-08 lo muestre
+     * (CU-03 FA1).
+     *
+     * <p>Casos de uso: CU-03
+     */
+    @Test
+    void socioYaInactivoCierraElDialogo() {
+        ServicioSocios servicio = mock(ServicioSocios.class);
+        when(servicio.desactivarSocio(1L, null, false)).thenThrow(new ErrorNegocio("El socio ya está dado de baja."));
+        PresentadorDesactivarSocio presentador = new PresentadorDesactivarSocio(servicio);
+        PantallaFalsa pantalla = new PantallaFalsa();
+        presentador.vincular(pantalla);
+
+        presentador.alAbrir(1L, "Pérez, Ana", "30111222", List.of());
+        assertEquals(List.of("El socio ya está dado de baja."), pantalla.errores);
+        assertTrue(pantalla.cerrado);
+    }
+
+    /**
+     * Si el titular elegido ya no es válido, vuelve a ejecutar el primer paso sin ese candidato (CU-03 FA6).
+     *
+     * <p>Casos de uso: CU-03
+     */
+    @Test
+    void nuevoTitularNoValidoRefrescaElPrimerPaso() {
+        ServicioSocios servicio = mock(ServicioSocios.class);
+        when(servicio.desactivarSocio(1L, null, false)).thenReturn(ResultadoBaja.pendiente(List.of()));
+        when(servicio.desactivarSocio(1L, 2L, true))
+                .thenThrow(new ErrorNegocio("idNuevoTitular", "El integrante elegido ya no puede ser titular."));
+        PresentadorDesactivarSocio presentador = new PresentadorDesactivarSocio(servicio);
+        PantallaFalsa pantalla = new PantallaFalsa();
+        presentador.vincular(pantalla);
+        presentador.alAbrir(1L, "Pérez, Ana", "30111222",
+                List.of(new OpcionSeleccion(2L, "Pérez, Beto"), new OpcionSeleccion(3L, "Pérez, Carla")));
+
+        presentador.alConfirmar(2L);
+        verify(servicio, times(2)).desactivarSocio(1L, null, false);
+        assertEquals(List.of(new OpcionSeleccion(3L, "Pérez, Carla")), pantalla.candidatos);
+        assertFalse(pantalla.cerrado);
+    }
+
+    /**
+     * Si falta el nuevo titular (FA5) el diálogo queda abierto y no repite el primer paso.
+     *
+     * <p>Casos de uso: CU-03
+     */
+    @Test
+    void faltaNuevoTitularNoRepiteElPrimerPaso() {
+        ServicioSocios servicio = mock(ServicioSocios.class);
+        when(servicio.desactivarSocio(1L, null, false)).thenReturn(ResultadoBaja.pendiente(List.of()));
+        when(servicio.desactivarSocio(1L, null, true))
+                .thenThrow(new ErrorNegocio("idNuevoTitular", "Debe designarse un nuevo titular antes de la baja."));
+        PresentadorDesactivarSocio presentador = new PresentadorDesactivarSocio(servicio);
+        PantallaFalsa pantalla = new PantallaFalsa();
+        presentador.vincular(pantalla);
+        presentador.alAbrir(1L, "Pérez, Ana", "30111222", List.of(new OpcionSeleccion(2L, "Pérez, Beto")));
+
+        presentador.alConfirmar(null);
+        verify(servicio, times(1)).desactivarSocio(1L, null, false);
+        assertFalse(pantalla.cerrado);
     }
 }

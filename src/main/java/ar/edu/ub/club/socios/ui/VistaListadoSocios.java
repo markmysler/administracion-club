@@ -97,15 +97,28 @@ public class VistaListadoSocios extends VistaProtegida implements PantallaListad
     }
 
     /**
-     * Al entrar muestra todos los socios (búsqueda sin filtros).
+     * Al entrar pide al presentador que restablezca el último criterio (al principio, estado «Activos») y busque
+     * con él ({@code presentador.alEntrar()}).
      *
-     * <p>Casos de uso: CU-04
+     * <p>Casos de uso: CU-02, CU-04
      * @param parametros parámetros de la ruta (sin uso)
      * @param consulta parámetros de consulta (sin uso)
      */
     @Override
     protected void alEntrar(RouteParameters parametros, QueryParameters consulta) {
-        presentador.alBuscar(new CriterioBusquedaSocio());
+        presentador.alEntrar();
+    }
+
+    /**
+     * Restablece el texto y el estado de la búsqueda con el criterio recibido.
+     *
+     * <p>Casos de uso: CU-02, CU-04
+     * @param criterio criterio inicial o último criterio usado
+     */
+    @Override
+    public void mostrarCriterio(CriterioBusquedaSocio criterio) {
+        texto.setValue(criterio.getTexto() == null ? "" : criterio.getTexto());
+        estado.setValue(criterio.getEstado());
     }
 
     /**
