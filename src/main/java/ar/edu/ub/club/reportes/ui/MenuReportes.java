@@ -34,7 +34,7 @@ public class MenuReportes implements ProveedorOpcionesMenu {
     public List<OpcionMenu> opciones() {
         return List.of(
                 new OpcionMenu("Panel", "panel", Permiso.CONSULTAR_DASHBOARD, "Inicio", 1),
-                new OpcionMenu("Uso de canchas", "reportes/uso-canchas", Permiso.GENERAR_REPORTES, "Reportes", 90),
-                new OpcionMenu("Cuotas y deudores", "reportes/cuotas", Permiso.GENERAR_REPORTES, "Reportes", 91));
+                new OpcionMenu("Uso de canchas", "reportes/uso-canchas", Permiso.GENERAR_REPORTES, "Reportes", 70),
+                new OpcionMenu("Cuotas y deudores", "reportes/cuotas", Permiso.GENERAR_REPORTES, "Reportes", 71));
     }
 }

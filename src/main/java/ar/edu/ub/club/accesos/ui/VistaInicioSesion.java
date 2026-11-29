@@ -33,11 +33,16 @@ public class VistaInicioSesion extends VistaBase implements PantallaInicioSesion
     /** Formulario de usuario y contraseña. */
     private final LoginForm formulario = new LoginForm();
 
+    /** Texto de ayuda de la casilla: aviso de equipos compartidos (07A P-01, P-35). */
+    static final String AVISO_MANTENER_SESION =
+            "Solo para cuentas de socio, durante 30 días. No usar en equipos compartidos";
+
     /** Casilla «Mantener la sesión iniciada» (solo tiene efecto en cuentas de socio). */
     private final Checkbox mantenerSesion = new Checkbox("Mantener la sesión iniciada");
 
     /**
-     * Arma P-01 en castellano y conecta los oyentes con el presentador.
+     * Arma P-01 en castellano, con el aviso de equipos compartidos como texto de ayuda de «Mantener la sesión
+     * iniciada», y conecta los oyentes con el presentador.
      *
      * <p>Casos de uso: CU-11, CU-13
      * @param presentador presentador de P-01
@@ -55,6 +60,7 @@ public class VistaInicioSesion extends VistaBase implements PantallaInicioSesion
         textos.setErrorMessage(null);
         formulario.setI18n(textos);
         formulario.setForgotPasswordButtonVisible(true);
+        mantenerSesion.setHelperText(AVISO_MANTENER_SESION);
         formulario.addLoginListener(e -> presentador.alIngresar(e.getUsername(), e.getPassword(), mantenerSesion.getValue()));
         formulario.addForgotPasswordListener(e -> presentador.alOlvidarClave());
         getContent().setAlignItems(FlexComponent.Alignment.CENTER);

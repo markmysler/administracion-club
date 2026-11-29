@@ -21,6 +21,16 @@ public abstract class DialogoBase extends Composite<Dialog> implements PantallaB
     private final MensajeEstado mensajes = new MensajeEstado();
 
     /**
+     * Agrega la zona de mensajes ({@code MensajeEstado}, región {@code aria-live}) al comienzo del diálogo, antes del
+     * contenido de cada subclase, para que los errores de P-09, P-12 y P-20 se anuncien dentro del diálogo (RNF-14).
+     *
+     * <p>Casos de uso: CU-03, CU-07, CU-27, CU-28
+     */
+    protected DialogoBase() {
+        getContent().add(mensajes);
+    }
+
+    /**
      * Abre el diálogo.
      *
      * <p>Casos de uso: CU-03, CU-07, CU-27, CU-28

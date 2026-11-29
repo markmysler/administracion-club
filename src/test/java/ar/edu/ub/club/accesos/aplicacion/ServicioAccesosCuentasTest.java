@@ -115,4 +115,40 @@ class ServicioAccesosCuentasTest {
         verify(gestor).revocarTokensDe(cuenta);
         verify(gestor).invalidarSesionesDe(cuenta);
     }
+
+    /**
+     * Al modificar, un nombre de usuario nuevo debe cumplir {@code Usuario.PATRON_USERNAME}: se rechaza con el
+     * campo {@code username} y no se guarda nada (P-29).
+     *
+     * <p>Casos de uso: CU-15
+     */
+    @Test
+    void modificarDatosAccesoRechazaUsernameNuevoConCaracterNoPermitido() {
+        Administrador cuenta = administrador(2L, "operador");
+        when(fachada.get(eq(2L), eq(Usuario.class))).thenReturn(cuenta);
+        DatosAcceso datos = new DatosAcceso();
+        datos.setUsername("operador_nuevo");
+        datos.setEmail("operador@club.local");
+        ErrorNegocio error = assertThrows(ErrorNegocio.class, () -> servicio.modificarDatosAcceso(2L, datos));
+        assertEquals("username", error.getCampo());
+        assertEquals(Usuario.MENSAJE_USERNAME, error.getMensaje());
+        verify(fachada, never()).put(any());
+    }
+
+    /**
+     * Una cuenta existente que conserva un nombre de usuario fuera de {@code Usuario.PATRON_USERNAME} puede
+     * modificar sus otros datos: la regla se aplica solo si el usuario cambia (P-29).
+     *
+     * <p>Casos de uso: CU-15
+     */
+    @Test
+    void modificarDatosAccesoNoRevalidaElUsernameQueNoCambia() {
+        Administrador cuenta = administrador(2L, "operador_viejo");
+        when(fachada.get(eq(2L), eq(Usuario.class))).thenReturn(cuenta);
+        DatosAcceso datos = new DatosAcceso();
+        datos.setUsername("operador_viejo");
+        datos.setEmail("otro.correo@club.local");
+        servicio.modificarDatosAcceso(2L, datos);
+        verify(fachada).put(cuenta);
+    }
 }

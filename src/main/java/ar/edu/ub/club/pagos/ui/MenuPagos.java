@@ -34,10 +34,10 @@ public class MenuPagos implements ProveedorOpcionesMenu {
     @Override
     public List<OpcionMenu> opciones() {
         return List.of(
-                new OpcionMenu("Mis pagos y comprobantes", "pagos", Permiso.CONSULTAR_PAGOS_PROPIOS, "Pagos", 80),
-                new OpcionMenu("Pagos y comprobantes", "pagos", Permiso.CONSULTAR_PAGOS_CLUB, "Pagos", 80),
-                new OpcionMenu("Pago manual", "pagos/manual", Permiso.REGISTRAR_PAGO_MANUAL, "Pagos", 81),
+                new OpcionMenu("Mis pagos y comprobantes", "pagos", Permiso.CONSULTAR_PAGOS_PROPIOS, "Pagos", 51),
+                new OpcionMenu("Pagos y comprobantes", "pagos", Permiso.CONSULTAR_PAGOS_CLUB, "Pagos", 52),
+                new OpcionMenu("Pago manual", "pagos/manual", Permiso.REGISTRAR_PAGO_MANUAL, "Pagos", 53),
                 new OpcionMenu("Medios de pago y pasarela", "pagos/configuracion", Permiso.CONFIGURAR_PAGOS,
-                        "Pagos", 82));
+                        "Pagos", 54));
     }
 }

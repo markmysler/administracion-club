@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -21,6 +22,7 @@ import ar.edu.ub.club.accesos.dominio.Usuario;
 import ar.edu.ub.club.auditoria.aplicacion.ServicioAuditoria;
 import ar.edu.ub.club.compartido.dominio.ConsultaReservasFuturas;
 import ar.edu.ub.club.compartido.dominio.Dinero;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.dominio.ResultadoBaja;
 import ar.edu.ub.club.compartido.dominio.ResumenReserva;
 import ar.edu.ub.club.compartido.excepciones.AccesoDenegadoException;
@@ -33,6 +35,7 @@ import ar.edu.ub.club.grupos.aplicacion.ServicioGruposFamiliares;
 import ar.edu.ub.club.grupos.dominio.GrupoFamiliar;
 import ar.edu.ub.club.grupos.persistencia.GrupoVigenteDeSocio;
 import ar.edu.ub.club.socios.dominio.CategoriaSocio;
+import ar.edu.ub.club.socios.dominio.DatosSocio;
 import ar.edu.ub.club.socios.dominio.Socio;
 import ar.edu.ub.club.socios.dominio.SocioDesactivadoEvento;
 import ar.edu.ub.club.socios.persistencia.SocioPorDni;
@@ -44,6 +47,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
 /**
@@ -69,6 +73,12 @@ class ServicioSociosTest {
     /** Doble de la cuenta de la sesión (administrador con todos los permisos). */
     private Usuario administrador;
 
+    /** Doble de la política de contraseñas. */
+    private PoliticaContrasenas politica;
+
+    /** Fecha y hora fijas del reloj del club. */
+    private static final LocalDateTime AHORA = LocalDateTime.of(2026, 11, 10, 15, 30);
+
     /** Fachada bajo prueba. */
     private ServicioSocios servicio;
 
@@ -92,9 +102,12 @@ class ServicioSociosTest {
         when(usuarioActual.obtener()).thenReturn(administrador);
         CodificadorClave codificador = mock(CodificadorClave.class);
         when(codificador.codificar(anyString())).thenReturn("hash");
+        politica = mock(PoliticaContrasenas.class);
+        Reloj reloj = mock(Reloj.class);
+        when(reloj.ahora()).thenReturn(AHORA);
         servicio = new ServicioSocios(fachada, mock(ServicioGruposFamiliares.class), reservasFuturas, publicador,
-                codificador, mock(PoliticaContrasenas.class), new ControlAcceso(), usuarioActual,
-                mock(ServicioAuditoria.class), gestorSesiones);
+                codificador, politica, new ControlAcceso(), usuarioActual,
+                mock(ServicioAuditoria.class), gestorSesiones, reloj);
     }
 
     /**
@@ -127,6 +140,27 @@ class ServicioSociosTest {
         when(fachada.contar(any(SocioPorDni.class))).thenReturn(1L);
         ErrorNegocio error = assertThrows(ErrorNegocio.class, () -> servicio.registrarSocio(datos));
         assertEquals("dni", error.getCampo());
+        verify(fachada, never()).put(any());
+    }
+
+    /**
+     * Si la política de contraseñas rechaza la clave inicial, el error se vuelve a lanzar con el campo
+     * {@code claveInicial} y el mensaje de la política (P-30).
+     *
+     * <p>Casos de uso: CU-01
+     */
+    @Test
+    void registrarSocioMarcaClaveInicialSiLaPoliticaLaRechaza() {
+        DatosSocio datos = new DatosSocio();
+        datos.setDni("30111222");
+        datos.setUsername("nuevo.socio");
+        datos.setEmail("nuevo@club.test");
+        datos.setClaveInicial("corta");
+        doThrow(new ErrorNegocio("La contraseña debe tener al menos 15 caracteres."))
+                .when(politica).validar("corta", "nuevo.socio");
+        ErrorNegocio error = assertThrows(ErrorNegocio.class, () -> servicio.registrarSocio(datos));
+        assertEquals("claveInicial", error.getCampo());
+        assertEquals("La contraseña debe tener al menos 15 caracteres.", error.getMensaje());
         verify(fachada, never()).put(any());
     }
 
@@ -167,7 +201,7 @@ class ServicioSociosTest {
 
     /**
      * Titular con otros integrantes activos: sin nuevo titular no hay baja (RN-06, CU-03 FA5); con nuevo titular
-     * cambia el titular, desactiva, publica el evento y revoca las sesiones.
+     * cambia el titular, desactiva, publica el evento con la hora del {@code Reloj} y revoca las sesiones.
      *
      * <p>Casos de uso: CU-03
      */
@@ -190,7 +224,9 @@ class ServicioSociosTest {
         assertTrue(resultado.realizada());
         assertFalse(titular.estaActiva());
         assertTrue(grupo.esTitular(otro));
-        verify(publicador).publishEvent(any(SocioDesactivadoEvento.class));
+        ArgumentCaptor<SocioDesactivadoEvento> evento = ArgumentCaptor.forClass(SocioDesactivadoEvento.class);
+        verify(publicador).publishEvent(evento.capture());
+        assertEquals(AHORA, evento.getValue().getFechaHora());
         verify(gestorSesiones).revocarTokensDe(titular);
         verify(gestorSesiones).invalidarSesionesDe(titular);
         verify(fachada).put(eq(titular));

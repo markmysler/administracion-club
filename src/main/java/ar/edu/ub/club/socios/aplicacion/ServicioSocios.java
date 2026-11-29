@@ -9,7 +9,7 @@ import ar.edu.ub.club.accesos.persistencia.UsuarioPorEmail;
 import ar.edu.ub.club.accesos.persistencia.UsuarioPorUsername;
 import ar.edu.ub.club.auditoria.aplicacion.ServicioAuditoria;
 import ar.edu.ub.club.compartido.dominio.ConsultaReservasFuturas;
-import ar.edu.ub.club.compartido.dominio.RelojSistema;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.dominio.ResultadoBaja;
 import ar.edu.ub.club.compartido.dominio.ResumenReserva;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
@@ -22,6 +22,7 @@ import ar.edu.ub.club.grupos.aplicacion.ServicioGruposFamiliares;
 import ar.edu.ub.club.grupos.dominio.GrupoFamiliar;
 import ar.edu.ub.club.grupos.persistencia.GrupoVigenteDeSocio;
 import ar.edu.ub.club.socios.dominio.CategoriaSocio;
+import ar.edu.ub.club.socios.dominio.DatosSocio;
 import ar.edu.ub.club.socios.dominio.Socio;
 import ar.edu.ub.club.socios.dominio.SocioDesactivadoEvento;
 import ar.edu.ub.club.socios.persistencia.CategoriaPorNombre;
@@ -95,6 +96,9 @@ public class ServicioSocios {
     /** Revoca tokens persistentes e invalida sesiones del socio dado de baja. */
     private final GestorSesiones gestorSesiones;
 
+    /** Fecha y hora actuales en la zona del club (fecha y hora de la baja, P-47). */
+    private final Reloj reloj;
+
     /**
      * Crea la fachada con sus colaboradores (inyección por constructor de Spring).
      *
@@ -109,11 +113,13 @@ public class ServicioSocios {
      * @param usuarioActual cuenta de la sesión
      * @param servicioAuditoria auditoría
      * @param gestorSesiones gestor de sesiones y tokens
+     * @param reloj fecha y hora actuales del club
      */
     public ServicioSocios(FachadaPersistencia fachadaPersistencia, ServicioGruposFamiliares servicioGrupos,
             ConsultaReservasFuturas consultaReservasFuturas, ApplicationEventPublisher publicadorEventos,
             CodificadorClave codificadorClave, PoliticaContrasenas politicaContrasenas, ControlAcceso controlAcceso,
-            UsuarioActual usuarioActual, ServicioAuditoria servicioAuditoria, GestorSesiones gestorSesiones) {
+            UsuarioActual usuarioActual, ServicioAuditoria servicioAuditoria, GestorSesiones gestorSesiones,
+            Reloj reloj) {
         this.fachadaPersistencia = fachadaPersistencia;
         this.servicioGrupos = servicioGrupos;
         this.consultaReservasFuturas = consultaReservasFuturas;
@@ -124,6 +130,7 @@ public class ServicioSocios {
         this.usuarioActual = usuarioActual;
         this.servicioAuditoria = servicioAuditoria;
         this.gestorSesiones = gestorSesiones;
+        this.reloj = reloj;
     }
 
     /**
@@ -131,7 +138,8 @@ public class ServicioSocios {
      * {@code Usuario.PATRON_USERNAME}; correo con formato válido y hasta 120 caracteres, que se guarda en
      * minúsculas); verifica DNI, usuario y correo únicos y categoría activa; aplica {@code politicaContrasenas.validar(clave,
      * username)} (longitud de 15 a 64 caracteres, no figura en la lista de contraseñas prohibidas, distinta del
-     * nombre de usuario) a la contraseña inicial que elige el socio; instancia {@code Socio} (tipo de cuenta Socio,
+     * nombre de usuario) a la contraseña inicial que elige el socio y, si la rechaza, vuelve a lanzar el error con
+     * el campo {@code claveInicial}; instancia {@code Socio} (tipo de cuenta Socio,
      * CU-16) con la clave codificada; pide a {@code ServicioGruposFamiliares.crearGrupoUnipersonal} el grupo del que
      * será titular; guarda todo en una única transacción y audita.
      *
@@ -161,7 +169,11 @@ public class ServicioSocios {
         if (datos.getEmail().length() > LARGO_MAXIMO_EMAIL || !datos.getEmail().matches(PATRON_EMAIL)) {
             throw new ErrorNegocio("email", "El correo electrónico no tiene un formato válido.");
         }
-        politicaContrasenas.validar(datos.getClaveInicial(), datos.getUsername());
+        try {
+            politicaContrasenas.validar(datos.getClaveInicial(), datos.getUsername());
+        } catch (ErrorNegocio e) {
+            throw new ErrorNegocio("claveInicial", e.getMensaje());
+        }
         if (fachadaPersistencia.contar(new SocioPorDni(recortar(datos.getDni()))) > 0) {
             throw new ErrorNegocio("dni", "El DNI ya pertenece a un socio.");
         }
@@ -219,7 +231,7 @@ public class ServicioSocios {
      * consultaReservasFuturas.buscarFuturasDeSocio(id)}; si no se confirmó devuelve {@code
      * ResultadoBaja(false, reservasAfectadas)} sin cambios (primer paso del diálogo P-09, aunque la lista esté
      * vacía, como en {@code sec_cu03_p3}). Si se confirma: {@code desactivar()}, publica
-     * {@code SocioDesactivadoEvento}, {@code put(s)}, {@code gestorSesiones.revocarTokensDe(socio)} e
+     * {@code SocioDesactivadoEvento} con {@code reloj.ahora()}, {@code put(s)}, {@code gestorSesiones.revocarTokensDe(socio)} e
      * {@code invalidarSesionesDe(socio)} y audita. {@code CanceladorReservasPorBaja} cancela las reservas futuras
      * en la misma transacción (RN-16): si una cancelación falla, la baja se revierte.
      *
@@ -257,7 +269,7 @@ public class ServicioSocios {
             fachadaPersistencia.put(grupo);
         }
         socio.desactivar();
-        LocalDateTime ahora = LocalDateTime.now(RelojSistema.ZONA_CLUB);
+        LocalDateTime ahora = reloj.ahora();
         publicadorEventos.publishEvent(new SocioDesactivadoEvento(id, usuario, ahora));
         fachadaPersistencia.put(socio);
         gestorSesiones.revocarTokensDe(socio);

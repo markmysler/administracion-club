@@ -23,12 +23,13 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteParameters;
+import com.vaadin.flow.router.RouterLink;
 import java.util.List;
 
 /**
  * Vista de la pantalla P-08: Ficha del socio con su grupo, cuotas, pagos del grupo (CU-04 paso 8) y reservas
- * futuras; acciones modificar,
- * modificar acceso, ver grupo, asociar a otro grupo y desactivar. Es la vista anfitriona de los diálogos P-09
+ * futuras; enlace «Volver al listado» a P-06 (ruta {@code socios}, {@code RouterLink} sin lógica); acciones
+ * modificar, modificar acceso, ver grupo, asociar a otro grupo y desactivar. Es la vista anfitriona de los diálogos P-09
  * ({@code DialogoDesactivarSocio}) y P-12 ({@code DialogoAsociarSocio}): al resolverse, recarga la ficha.
  *
  * <p>Ruta: {@code socios/ficha/:id}. Permiso: {@code GESTIONAR_SOCIOS}.
@@ -97,7 +98,7 @@ public class VistaFichaSocio extends VistaProtegida implements PantallaFichaSoci
     private Long idSocio;
 
     /**
-     * Arma la ficha y las acciones y se vincula con el presentador.
+     * Arma la ficha, el enlace «Volver al listado» (P-06) y las acciones y se vincula con el presentador.
      *
      * <p>Casos de uso: CU-02, CU-03, CU-04, CU-07
      * @param presentador presentador de P-08
@@ -140,7 +141,8 @@ public class VistaFichaSocio extends VistaProtegida implements PantallaFichaSoci
         acciones.setWrap(true);
         dadoDeBaja.getStyle().set("color", "var(--lumo-secondary-text-color)").set("font-weight", "bold");
         dadoDeBaja.setVisible(false);
-        getContent().add(titulo, datos, dadoDeBaja, acciones, new H3("Grupo familiar"), integrantes, new H3("Cuotas del grupo"),
+        RouterLink volver = new RouterLink("Volver al listado", VistaListadoSocios.class);
+        getContent().add(volver, titulo, datos, dadoDeBaja, acciones, new H3("Grupo familiar"), integrantes, new H3("Cuotas del grupo"),
                 sinCuotas, cuotas, new H3("Pagos del grupo"), sinPagos, pagos, new H3("Reservas futuras"), sinReservas,
                 reservas);
     }

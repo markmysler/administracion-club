@@ -53,8 +53,9 @@ public class PresentadorDesactivarSocio extends PresentadorBase<PantallaDesactiv
 
     /**
      * Primer paso (estado «ConsultandoAfectadas»): muestra el socio y pide
-     * {@code ServicioSocios.desactivarSocio(idSocio, null, false)}; si {@code realizada} cierra; si no muestra
-     * {@code FilaResumenReserva.desde(...)} y los candidatos a titular (estado «Advertencia»). Si la fachada lanza
+     * {@code ServicioSocios.desactivarSocio(idSocio, null, false)}, que sin confirmar siempre devuelve una baja
+     * pendiente, y muestra {@code FilaResumenReserva.desde(...)} y los candidatos a titular (estado «Advertencia»;
+     * P-63: no hay rama para una baja ya realizada). Si la fachada lanza
      * {@code ErrorNegocio} sin campo porque el socio ya está inactivo, muestra el mensaje y cierra el diálogo
      * ({@code cerrarConExito}), con lo que P-08 recarga la ficha y la muestra dada de baja (CU-03 FA1, 07A P-09).
      *
@@ -99,8 +100,8 @@ public class PresentadorDesactivarSocio extends PresentadorBase<PantallaDesactiv
     }
 
     /**
-     * Primer paso de la baja con los datos guardados: muestra el socio y las reservas afectadas, o cierra si el
-     * socio ya está inactivo (FA1).
+     * Primer paso de la baja con los datos guardados: muestra el socio y las reservas afectadas que devuelve la
+     * fachada sin confirmar (siempre una baja pendiente), o cierra si el socio ya está inactivo (FA1).
      *
      * <p>Casos de uso: CU-03
      */
@@ -108,15 +109,8 @@ public class PresentadorDesactivarSocio extends PresentadorBase<PantallaDesactiv
         pantalla.mostrarSocio(nombre, dni);
         ErrorNegocio[] error = new ErrorNegocio[1];
         consultar(() -> registrandoError(() -> servicioSocios.desactivarSocio(idSocio, null, false), error))
-                .ifPresent(resultado -> {
-                    if (resultado.realizada()) {
-                        pantalla.cerrarConExito();
-                    } else {
-                        List<FilaResumenReserva> filas = resultado.reservasAfectadas().stream()
-                                .map(FilaResumenReserva::desde).toList();
-                        pantalla.mostrarAfectadas(filas, candidatosTitular);
-                    }
-                });
+                .ifPresent(resultado -> pantalla.mostrarAfectadas(resultado.reservasAfectadas().stream()
+                        .map(FilaResumenReserva::desde).toList(), candidatosTitular));
         if (error[0] != null && error[0].getCampo() == null) {
             pantalla.cerrarConExito();
         }

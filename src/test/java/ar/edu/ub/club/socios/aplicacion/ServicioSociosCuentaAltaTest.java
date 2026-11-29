@@ -18,12 +18,14 @@ import ar.edu.ub.club.accesos.persistencia.UsuarioPorEmail;
 import ar.edu.ub.club.auditoria.aplicacion.ServicioAuditoria;
 import ar.edu.ub.club.compartido.dominio.ConsultaReservasFuturas;
 import ar.edu.ub.club.compartido.dominio.Dinero;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.persistencia.FachadaPersistencia;
 import ar.edu.ub.club.compartido.seguridad.ControlAcceso;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
 import ar.edu.ub.club.grupos.aplicacion.ServicioGruposFamiliares;
 import ar.edu.ub.club.socios.dominio.CategoriaSocio;
+import ar.edu.ub.club.socios.dominio.DatosSocio;
 import ar.edu.ub.club.socios.dominio.Socio;
 import java.time.LocalDate;
 import java.util.EnumSet;
@@ -68,7 +70,8 @@ class ServicioSociosCuentaAltaTest {
                 .thenReturn(CategoriaSocio.reconstituir(1L, "Activo", Dinero.de("10000"), true));
         servicio = new ServicioSocios(fachada, servicioGrupos, mock(ConsultaReservasFuturas.class),
                 mock(ApplicationEventPublisher.class), codificador, mock(PoliticaContrasenas.class),
-                new ControlAcceso(), usuarioActual, mock(ServicioAuditoria.class), mock(GestorSesiones.class));
+                new ControlAcceso(), usuarioActual, mock(ServicioAuditoria.class), mock(GestorSesiones.class),
+                mock(Reloj.class));
     }
 
     /**

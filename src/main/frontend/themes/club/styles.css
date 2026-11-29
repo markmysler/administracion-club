@@ -24,3 +24,45 @@ html {
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
+
+/*
+ * Impresión del comprobante (P-29, VistaComprobante): solo se imprime la zona .comprobante-imprimible;
+ * la barra de acciones (.no-imprimir), la barra superior y el menú lateral no salen en papel.
+ */
+@media print {
+  .no-imprimir {
+    display: none !important;
+  }
+
+  vaadin-app-layout::part(navbar),
+  vaadin-app-layout::part(drawer) {
+    display: none !important;
+  }
+
+  vaadin-app-layout {
+    --vaadin-app-layout-navbar-offset-top: 0;
+    --vaadin-app-layout-drawer-offset-left: 0;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .comprobante-imprimible,
+  .comprobante-imprimible * {
+    visibility: visible;
+  }
+
+  .comprobante-imprimible {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+}

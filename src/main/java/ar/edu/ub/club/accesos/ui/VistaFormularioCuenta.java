@@ -2,6 +2,7 @@ package ar.edu.ub.club.accesos.ui;
 
 import ar.edu.ub.club.accesos.aplicacion.DatosAcceso;
 import ar.edu.ub.club.accesos.aplicacion.DatosAdministrador;
+import ar.edu.ub.club.accesos.dominio.Usuario;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
 import ar.edu.ub.club.compartido.ui.DisposicionPrincipal;
 import ar.edu.ub.club.compartido.ui.FormularioEntidad;
@@ -10,6 +11,11 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.shared.Tooltip;
 import com.vaadin.flow.component.textfield.EmailField;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -36,6 +42,13 @@ import java.util.List;
 @Route(value = "cuentas/formulario/:id?", layout = DisposicionPrincipal.class)
 @PageTitle("Cuenta de acceso")
 public class VistaFormularioCuenta extends VistaProtegida implements PantallaFormularioCuenta {
+
+    /** Ayuda del tipo de cuenta en modificación (07A CU-16, P-14; P-35). */
+    static final String AYUDA_TIPO_CUENTA = "El tipo de cuenta no se modifica. Si la persona necesita otro tipo de "
+            + "cuenta, se crea una cuenta nueva (CU-01 o CU-14)";
+
+    /** Aviso de P-14 en modificación (07A CU-15; P-35). */
+    static final String AVISO_CIERRE_SESIONES = "Al guardar se cierran las sesiones abiertas de la cuenta";
 
     /** Presentador de P-14. */
     private final PresentadorFormularioCuenta presentador;
@@ -108,9 +121,11 @@ public class VistaFormularioCuenta extends VistaProtegida implements PantallaFor
     }
 
     /**
-     * Muestra el formulario de modificación de datos de acceso con el detalle de solo lectura. Si la cuenta está
-     * inactiva, todos los campos quedan de solo lectura y no hay botón de guardar (CU-15 flujo Cuenta inactiva;
-     * cambio 7.0).
+     * Muestra el formulario de modificación de datos de acceso con el detalle de solo lectura, el ícono de ayuda del
+     * tipo de cuenta (CU-16) y el aviso «Al guardar se cierran las sesiones abiertas de la cuenta». Si el nombre de
+     * usuario cambia, exige el formato del alta ({@code Usuario.PATRON_USERNAME}, P-29). Si la cuenta está
+     * inactiva, todos los campos quedan de solo lectura, no hay botón de guardar ni aviso (CU-15 flujo Cuenta
+     * inactiva; cambio 7.0).
      *
      * <p>Casos de uso: CU-15, CU-16
      * @param datos datos de acceso precargados
@@ -124,7 +139,8 @@ public class VistaFormularioCuenta extends VistaProtegida implements PantallaFor
         PasswordField clave = new PasswordField("Nueva contraseña (opcional)");
         clave.getElement().setAttribute("autocomplete", "new-password");
         clave.setHelperText("Déjela vacía para no cambiarla. De 15 a 64 caracteres.");
-        modificacion.vincular(usuario, "username", List.of(longitud("De 4 a 50 caracteres.", 4, 50)));
+        modificacion.vincular(usuario, "username", List.of(longitud("De 4 a 50 caracteres.", 4, 50),
+                formatoSiCambia(datos.getUsername())));
         modificacion.vincular(email, "email", List.of(new EmailValidator("Ingrese un correo válido.")));
         modificacion.vincular(clave, "nuevaClave", List.of(longitud("Hasta 64 caracteres.", 0, 64)));
         modificacion.cargar(datos);
@@ -135,9 +151,16 @@ public class VistaFormularioCuenta extends VistaProtegida implements PantallaFor
             email.setReadOnly(true);
             clave.setVisible(false);
         }
-        mostrar(new H2("Datos de acceso de " + cuenta.nombreCompleto()),
+        HorizontalLayout tipo = new HorizontalLayout(
                 new Paragraph("Tipo de cuenta: " + cuenta.tipoCuenta() + " · Estado: " + cuenta.estado()),
-                modificacion);
+                iconoAyuda(AYUDA_TIPO_CUENTA));
+        tipo.setAlignItems(Alignment.CENTER);
+        if ("Activa".equals(cuenta.estado())) {
+            mostrar(new H2("Datos de acceso de " + cuenta.nombreCompleto()), tipo, modificacion,
+                    new Paragraph(AVISO_CIERRE_SESIONES));
+        } else {
+            mostrar(new H2("Datos de acceso de " + cuenta.nombreCompleto()), tipo, modificacion);
+        }
         this.formulario = modificacion;
     }
 
@@ -162,6 +185,37 @@ public class VistaFormularioCuenta extends VistaProtegida implements PantallaFor
         getContent().removeAll();
         getContent().add(componentes);
         getContent().add(new Button("Cancelar", e -> navegarA("cuentas")));
+    }
+
+    /**
+     * Validador del formato del nombre de usuario en modificación: acepta el usuario actual sin revisarlo y exige
+     * a uno nuevo el formato del alta (letras, dígitos, punto y guion; P-29).
+     *
+     * <p>Casos de uso: CU-15
+     * @param actual nombre de usuario precargado
+     * @return validador
+     */
+    static Validator<String> formatoSiCambia(String actual) {
+        return Validator.from(valor -> valor == null || valor.strip().equals(actual)
+                || valor.strip().matches(Usuario.PATRON_USERNAME),
+                "De 4 a 50 caracteres: letras, dígitos, punto y guion.");
+    }
+
+    /**
+     * Ícono de información con el texto de ayuda como descripción emergente y como nombre accesible; se puede
+     * enfocar con el teclado para leer la ayuda.
+     *
+     * <p>Casos de uso: CU-16
+     * @param texto texto de ayuda
+     * @return ícono
+     */
+    private static Icon iconoAyuda(String texto) {
+        Icon icono = VaadinIcon.INFO_CIRCLE_O.create();
+        icono.getElement().setAttribute("tabindex", "0");
+        icono.getElement().setAttribute("role", "img");
+        icono.getElement().setAttribute("aria-label", texto);
+        Tooltip.forComponent(icono).withText(texto);
+        return icono;
     }
 
     /**

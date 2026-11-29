@@ -5,7 +5,6 @@ import ar.edu.ub.club.accesos.dominio.Usuario;
 import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
-import ar.edu.ub.club.socios.aplicacion.DatosSocio;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.EnumSet;

@@ -5,7 +5,7 @@ import ar.edu.ub.club.compartido.ui.DisposicionPrincipal;
 import ar.edu.ub.club.compartido.ui.FormularioEntidad;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.compartido.ui.VistaProtegida;
-import ar.edu.ub.club.socios.aplicacion.DatosSocio;
+import ar.edu.ub.club.socios.dominio.DatosSocio;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.customfield.CustomField;

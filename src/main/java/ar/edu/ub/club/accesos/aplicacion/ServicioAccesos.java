@@ -368,6 +368,8 @@ public class ServicioAccesos {
     }
 
     /**
+     * Si cambia el nombre de usuario, exige el formato del alta ({@code Usuario.PATRON_USERNAME}: de 4 a 50 letras,
+     * dígitos, puntos o guiones; las cuentas que conservan su usuario no se vuelven a validar con esa regla).
      * Verifica unicidad de usuario y correo ({@code fachadaPersistencia.contar(UsuarioPorUsername(username)) &gt; 0}
      * y {@code contar(UsuarioPorEmail(email)) &gt; 0}); {@code usuario.actualizarDatosAcceso(username, email)}; una
      * clave nueva pasa por {@code politicaContrasenas.validar(clave, username)} y se guarda con {@code
@@ -375,7 +377,7 @@ public class ServicioAccesos {
      * revocarTokensDe}) e invalida las sesiones abiertas de la cuenta ({@code invalidarSesionesDe(usuario)}), haya
      * cambiado o no la clave (02D, CU-15; cambio 7.0: antes solo si cambiaba la clave). Audita el cambio.
      *
-     * <p>Orden ({@code sec_cu15_p3.puml}): autorizar, cuenta activa (FA2), política (FA4), unicidad solo de los
+     * <p>Orden ({@code sec_cu15_p3.puml}): autorizar, cuenta activa (FA2), formato del usuario si cambia, política (FA4), unicidad solo de los
      * datos que cambiaron (FA5), actualizar, {@code put}, tokens, sesiones, auditoría.
      *
      * <p>Permiso: {@code GESTIONAR_CUENTAS}.
@@ -383,7 +385,8 @@ public class ServicioAccesos {
      * <p>Casos de uso: CU-15
      * @param idUsuario Cuenta a modificar.
      * @param datos Nuevos datos de acceso.
-     * @throws ErrorNegocio si la cuenta está dada de baja, la clave no cumple la política o el dato está en uso
+     * @throws ErrorNegocio si la cuenta está dada de baja, el usuario nuevo no cumple el formato, la clave no cumple
+     *     la política o el dato está en uso
      */
     public void modificarDatosAcceso(Long idUsuario, DatosAcceso datos) {
         Usuario actor = usuarioActual.obtener();
@@ -393,12 +396,15 @@ public class ServicioAccesos {
             throw new ErrorNegocio("La cuenta está dada de baja: no se pueden modificar sus datos de acceso.");
         }
         String username = validarUsername(datos.getUsername());
+        boolean cambiaUsername = !username.equals(usuario.getUsername());
+        if (cambiaUsername && !username.matches(Usuario.PATRON_USERNAME)) {
+            throw new ErrorNegocio("username", Usuario.MENSAJE_USERNAME);
+        }
         String email = validarEmail(datos.getEmail());
         boolean cambiaClave = datos.getNuevaClave() != null && !datos.getNuevaClave().isEmpty();
         if (cambiaClave) {
             validarClave("nuevaClave", datos.getNuevaClave(), username);
         }
-        boolean cambiaUsername = !username.equals(usuario.getUsername());
         boolean cambiaEmail = !email.equalsIgnoreCase(usuario.getEmail());
         if (cambiaUsername) {
             verificarUsernameLibre(username);

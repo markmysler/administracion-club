@@ -84,7 +84,9 @@ public class MenuNavegacion extends Composite<SideNav> {
 
     /**
      * Opciones con permiso: {@code controlAcceso.tienePermiso(sesionActual.cuenta(), opcion.permiso())}, sin
-     * repetir rutas, ordenadas por área y orden.
+     * repetir rutas, ordenadas por {@code orden}. Las áreas aparecen en el orden de su primera opción; como los
+     * valores de {@code orden} son únicos (P-46), el resultado no depende del orden de inyección de los
+     * proveedores.
      *
      * <p>Casos de uso: todos
      * @return opciones visibles

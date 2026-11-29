@@ -31,6 +31,6 @@ public class MenuRecursos implements ProveedorOpcionesMenu {
     public List<OpcionMenu> opciones() {
         return List.of(
                 new OpcionMenu("Deportes", "deportes", Permiso.GESTIONAR_RECURSOS, AREA, 10),
-                new OpcionMenu("Canchas", "canchas", Permiso.GESTIONAR_RECURSOS, AREA, 20));
+                new OpcionMenu("Canchas", "canchas", Permiso.GESTIONAR_RECURSOS, AREA, 11));
     }
 }

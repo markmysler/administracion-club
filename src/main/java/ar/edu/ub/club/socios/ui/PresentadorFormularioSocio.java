@@ -3,7 +3,7 @@ package ar.edu.ub.club.socios.ui;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
-import ar.edu.ub.club.socios.aplicacion.DatosSocio;
+import ar.edu.ub.club.socios.dominio.DatosSocio;
 import ar.edu.ub.club.socios.aplicacion.FichaSocio;
 import ar.edu.ub.club.socios.aplicacion.ServicioSocios;
 import ar.edu.ub.club.socios.dominio.CategoriaSocio;

@@ -3,7 +3,7 @@ package ar.edu.ub.club.grupos.aplicacion;
 import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.accesos.dominio.Usuario;
 import ar.edu.ub.club.auditoria.aplicacion.ServicioAuditoria;
-import ar.edu.ub.club.compartido.dominio.RelojSistema;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.excepciones.AccesoDenegadoException;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.excepciones.RecursoNoEncontradoException;
@@ -14,7 +14,6 @@ import ar.edu.ub.club.grupos.dominio.GrupoFamiliar;
 import ar.edu.ub.club.grupos.persistencia.GrupoVigenteDeSocio;
 import ar.edu.ub.club.grupos.persistencia.GruposPorCriterio;
 import ar.edu.ub.club.socios.dominio.Socio;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -48,6 +47,9 @@ public class ServicioGruposFamiliares {
     /** Auditoría. */
     private final ServicioAuditoria servicioAuditoria;
 
+    /** Fecha actual en la zona del club (inicio de vigencia del grupo unipersonal, P-47). */
+    private final Reloj reloj;
+
     /**
      * Crea la fachada con sus colaboradores (inyección por constructor de Spring).
      *
@@ -56,13 +58,15 @@ public class ServicioGruposFamiliares {
      * @param controlAcceso verificador de permisos
      * @param usuarioActual cuenta de la sesión
      * @param servicioAuditoria auditoría
+     * @param reloj fecha y hora actuales del club
      */
     public ServicioGruposFamiliares(FachadaPersistencia fachadaPersistencia, ControlAcceso controlAcceso,
-            UsuarioActual usuarioActual, ServicioAuditoria servicioAuditoria) {
+            UsuarioActual usuarioActual, ServicioAuditoria servicioAuditoria, Reloj reloj) {
         this.fachadaPersistencia = fachadaPersistencia;
         this.controlAcceso = controlAcceso;
         this.usuarioActual = usuarioActual;
         this.servicioAuditoria = servicioAuditoria;
+        this.reloj = reloj;
     }
 
     /**
@@ -228,7 +232,7 @@ public class ServicioGruposFamiliares {
     }
 
     /**
-     * Crea un grupo vigente con el socio como único integrante y titular (RN-02, RN-07). Se ejecuta dentro de la
+     * Crea un grupo vigente desde {@code reloj.hoy()} con el socio como único integrante y titular (RN-02, RN-07). Se ejecuta dentro de la
      * transacción del llamador. Si el socio es nuevo (CU-01), {@code put(g)} también lo inserta (ver
      * {@code BrokerGrupoFamiliar}).
      *
@@ -239,7 +243,7 @@ public class ServicioGruposFamiliares {
      * @return {@code GrupoFamiliar} creado.
      */
     public GrupoFamiliar crearGrupoUnipersonal(Socio socio) {
-        GrupoFamiliar grupo = new GrupoFamiliar(LocalDate.now(RelojSistema.ZONA_CLUB));
+        GrupoFamiliar grupo = new GrupoFamiliar(reloj.hoy());
         grupo.agregarIntegrante(socio);
         grupo.cambiarTitular(socio);
         fachadaPersistencia.put(grupo);

@@ -25,9 +25,9 @@ public class MenuSocios implements ProveedorOpcionesMenu {
     @Override
     public List<OpcionMenu> opciones() {
         return List.of(
-                new OpcionMenu("Inicio", "inicio", Permiso.CONSULTAR_PERFIL_PROPIO, "Mi club", 10),
-                new OpcionMenu("Mi perfil", "mi-perfil", Permiso.CONSULTAR_PERFIL_PROPIO, "Mi club", 20),
-                new OpcionMenu("Socios", "socios", Permiso.GESTIONAR_SOCIOS, "Socios", 10),
-                new OpcionMenu("Categorías", "categorias", Permiso.GESTIONAR_CATEGORIAS, "Socios", 20));
+                new OpcionMenu("Inicio", "inicio", Permiso.CONSULTAR_PERFIL_PROPIO, "Mi club", 30),
+                new OpcionMenu("Mi perfil", "mi-perfil", Permiso.CONSULTAR_PERFIL_PROPIO, "Mi club", 31),
+                new OpcionMenu("Socios", "socios", Permiso.GESTIONAR_SOCIOS, "Socios", 40),
+                new OpcionMenu("Categorías", "categorias", Permiso.GESTIONAR_CATEGORIAS, "Socios", 41));
     }
 }

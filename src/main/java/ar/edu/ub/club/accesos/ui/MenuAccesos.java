@@ -26,6 +26,6 @@ public class MenuAccesos implements ProveedorOpcionesMenu {
     @Override
     public List<OpcionMenu> opciones() {
         return List.of(new OpcionMenu("Cuentas de acceso", "cuentas", Permiso.GESTIONAR_CUENTAS,
-                "Administración", 90));
+                "Administración", 60));
     }
 }

@@ -9,7 +9,7 @@ import static org.mockito.Mockito.when;
 
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
-import ar.edu.ub.club.socios.aplicacion.DatosSocio;
+import ar.edu.ub.club.socios.dominio.DatosSocio;
 import ar.edu.ub.club.socios.aplicacion.ServicioSocios;
 import ar.edu.ub.club.socios.dominio.CategoriaSocio;
 import java.util.ArrayList;
