@@ -1,4 +1,4 @@
-# Cambios y precisiones respecto del diseño 6.0
+# Cambios y precisiones respecto del diseño 6.0 y 7.0
 
 Registro de todo lo que la implementación tuvo que cambiar, agregar o precisar respecto de los documentos de la
 versión 6.0 (MODELO §11, 07B, 07C, 06, 08 y el modelo global). Sirve para actualizar la documentación y que vuelva a
@@ -289,3 +289,139 @@ Tablas copiadas de las notas de implementación de cada módulo.
 | Precisión | `MenuReportes`/`MenuPagos` | Etiqueta, ruta, permiso | Áreas «Inicio», «Pagos», «Reportes» y órdenes 1, 80–82, 90–91 | El diseño no fija área ni orden | MODELO 11.4.1 |
 | Precisión | `ExportadorExcel` | Apache POI | Ancho de columna fijo; nombre `reporte-<titulo>-<desde>_<hasta>.xlsx/.pdf`; errores → `ErrorNegocio("El archivo no pudo generarse")` | Sin fuentes AWT en Docker; FA3 | 07B |
 
+
+## Versión 7.0 (29/11/2026)
+
+Cambios del código que pide MODELO §12 a partir de la «Guía de errores de la documentación 6.1»: tipo 5 (el código
+no hacía lo que dicen 07A/02D, §12.4) y la dependencia de `ServicioAgenda` hacia `compartido.ui` (§12.3). El ciclo de
+dominio (§12.2) NO se implementó: la propuesta está en `docs/PROPUESTA_CICLO_DOMINIO_7.0.md`. Los literales que ya
+mostraba la app no se cambiaron (§12.5: los copia el documento). Columna «Diagramas»: lo que tienen que actualizar
+las sesiones de documentación.
+
+### Núcleo compartido y arquitectura
+
+| # | Tipo | CU | Elemento | Antes (6.1) | Ahora (7.0) | Diagramas |
+|---|---|---|---|---|---|---|
+| S7-1 | Agregado | — | `compartido.dominio.Formato` (final; `ES_AR`, `fecha`, `hora`, `fechaHora`, `dinero`) | El formateo estaba solo en `compartido.ui.FormatoUI` | Formateo es-AR para las capas de aplicación y dominio | 07B compartido.dominio, modelo global |
+| S7-2 | Cambio | CU-26 | `ServicioAgenda` (mensaje de fecha fuera de rango en `consultarDisponibilidad`) | `import compartido.ui.FormatoUI` | Usa `Formato.fecha`; ninguna clase fuera de `ui` depende de `ui` (lo verifica `ArquitecturaCapasTest`) | 07B Figuras 27, 28 y 30 (las notas pasan a ser ciertas), 04B |
+| S7-3 | Cambio | todos | `FormatoUI` | Implementaba el formateo | Misma API; delega en `Formato` (`ES_AR = Formato.ES_AR`) | 07B compartido.ui (dependencia `FormatoUI ..> Formato`) |
+| S7-4 | Agregado | CU-24 | `compartido.ui.SelectorHora extends TimePicker` (`CONFIGURACION_24_HORAS = es-ES`) | `new TimePicker("Apertura"/"Cierre")` con la configuración es-AR de la sesión: el navegador mostraba 12 h con «p. m.», que el componente no interpreta (22:00 → 10:00) | Todo selector de hora es un `SelectorHora`: HH:MM en 24 h | 07A P-17 (Componentes Vaadin), 07B compartido.ui, modelo global |
+| S7-5 | Cambio | CU-24 | `VistaDisponibilidadClub.construir` | `TimePicker` | `SelectorHora` para Apertura y Cierre | 07B agenda.ui |
+| S7-6 | Agregado | varios | `TablaDatos.agregarColumnaAccion(texto, accion, visible: Predicate<T>)` | El botón de acción aparecía en todas las filas | Sobrecarga que muestra el botón solo en las filas que cumplen la condición; la de dos parámetros delega con `fila -> true` | 07B compartido.ui, modelo global |
+| S7-7 | Cambio | CU-12 | `MenuNavegacion.alCerrarSesion` | `setLocation("inicio-sesion")` y luego `cerrarSesion()` (G-26) | Solo `cierreSesion.cerrarSesion()`; la navegación la hace `RegistroSesionWeb.cerrar(aviso)` antes de invalidar la sesión | sec_cu12 |
+
+### accesos (CU-01, CU-12, CU-14, CU-15, CU-17)
+
+| # | Tipo | CU | Elemento | Antes (6.1) | Ahora (7.0) | Diagramas |
+|---|---|---|---|---|---|---|
+| A7-1 | Agregado | CU-12, CU-15, CU-17 | `accesos.ui.AvisoInicioSesion` (enum `SESION_CERRADA`, `CUENTA_DESACTIVADA`; `PARAMETRO = "aviso"`, `ruta()`, `texto()`, `desdeCodigo(codigo)`) | — | Aviso que P-01 muestra después de un cierre de sesión; viaja como `inicio-sesion?aviso=<código>` porque la sesión ya no existe | 07B accesos.ui, modelo global |
+| A7-2 | Cambio | CU-12, CU-15, CU-17 | `RegistroSesionWeb.cerrar()` → `cerrar(aviso: AvisoInicioSesion)` (y `RegistroSesionVaadin`) | Navegaba a `inicio-sesion` | Navega a `aviso.ruta()` y luego invalida la sesión | 07B, sec_cu12 |
+| A7-3 | Cambio | CU-12 | `PresentadorCierreSesion.cerrarSesion` | `registroSesion.cerrar()`; P-01 no mostraba «Sesión cerrada» | `registroSesion.cerrar(SESION_CERRADA)`: P-01 muestra «Sesión cerrada» (07A, paso 5) | sec_cu12 |
+| A7-4 | Agregado | CU-12, CU-15, CU-17 | `PresentadorInicioSesion.alEntrar(codigoAviso)`; `VistaInicioSesion implements BeforeEnterObserver` (`beforeEnter` lee el parámetro `aviso`) | — | Muestra el texto del aviso con `mostrarMensaje` | 07B accesos.ui |
+| A7-5 | Cambio | CU-17 | `PresentadorCuentasAdministrador.alDesactivar(idUsuario)`; constructor `(servicioAccesos, reloj, registroSesion)` | Tras desactivar la propia cuenta mostraba el éxito, recargaba y la sesión ya invalidada terminaba en un recuadro de error técnico | Si es la cuenta de la sesión (`consultarSesionActual().getIdUsuario()`): `registroSesion.cerrar(CUENTA_DESACTIVADA)` → P-01 con «Su cuenta fue desactivada» (02D CU-17, flujo Desactivación de la propia cuenta) | sec_cu17, 07B |
+| A7-6 | Agregado | CU-17 | `PresentadorCuentasAdministrador.alElegirDesactivar(fila)`, `esCuentaDeLaSesion(id)` (privado); `PantallaCuentasAdministrador.pedirConfirmacionDesactivacion(fila, propia)` | La vista abría el diálogo por su cuenta (`confirmarDesactivacion` privado) | El presentador decide si es la propia cuenta y el diálogo agrega «Está por desactivar su propia cuenta: se cerrará su sesión» (07A Observaciones) | sec_cu17, 07B |
+| A7-7 | Cambio | CU-14, CU-15, CU-17 | `VistaCuentasAdministrador` (columnas de acción) | «Modificar acceso» y «Desactivar» en todas las filas | «Modificar acceso» solo en cuentas activas, «Ver» en las inactivas, «Desactivar» solo en administradores activos (07A P-13) | 07A Figura 32 |
+| A7-8 | Agregado | CU-15, CU-17 | `FilaCuenta.activa()`, `FilaCuenta.esAdministradorActivo()` | — | Condiciones de las acciones por fila | 07B |
+| A7-9 | Cambio | CU-15 | `PresentadorCuentasAdministrador.alBuscar(texto)` | Texto vacío listaba todas las cuentas; sin resultados, grilla vacía | Vacío → listado de administradores; 1 o más de 60 caracteres → «Ingrese de 2 a 60 caracteres para buscar.»; sin resultados → «No hay coincidencias» (07A P-13) | sec_cu15_p1 |
+| A7-10 | Cambio | CU-15 | `ServicioAccesos.modificarDatosAcceso` | `invalidarSesionesDe` solo si cambiaba la clave | Siempre revoca los tokens e invalida las sesiones de la cuenta (02D CU-15) | sec_cu15_p3 |
+| A7-11 | Cambio | CU-15 | `PresentadorFormularioCuenta.alModificar`; constructor `(servicioAccesos, registroSesion)` | Siempre volvía a P-13 | Si modificó su propia cuenta: `registroSesion.cerrar(SESION_CERRADA)` → P-01 (07A P-14, Observaciones) | sec_cu15_p2 |
+| A7-12 | Cambio | CU-15 | `VistaFormularioCuenta.mostrarModificacion` | Cuenta inactiva editable y con «Guardar» | Cuenta inactiva: usuario y correo de solo lectura, sin contraseña ni «Guardar» (flujo Cuenta inactiva) | 07A Figura 34 |
+| A7-13 | Agregado | CU-01, CU-14 | `Usuario.PATRON_USERNAME`, `Usuario.MENSAJE_USERNAME` (public static final) | El alta del socio no validaba el usuario; la del administrador solo 4–50 sin espacios | Usuario nuevo: 4 a 50 letras, dígitos, punto y guion | 07B accesos.dominio (constantes con «+»), modelo global |
+| A7-14 | Cambio | CU-14 | `ServicioAccesos.crearAdministrador`; `VistaFormularioCuenta.mostrarAlta` (validador del usuario) | 4–50 sin espacios | Además `Usuario.PATRON_USERNAME` (07A P-14) | sec_cu14_p2 |
+
+### socios (CU-01, CU-02)
+
+| # | Tipo | CU | Elemento | Antes (6.1) | Ahora (7.0) | Diagramas |
+|---|---|---|---|---|---|---|
+| SO7-1 | Cambio | CU-01, CU-02 | `Socio.aplicarDatos` (lo usan el constructor y `actualizarDatos`); constantes `PATRON_NOMBRE`, `PATRON_TELEFONO`, `LARGO_MAXIMO_DIRECCION`, `MENSAJE_NOMBRE`, `MENSAJE_TELEFONO`, `MENSAJE_DIRECCION` | Nombre y apellido solo obligatorios («Ana3» se aceptaba); teléfono y dirección sin validar | Nombre y apellido: 1 a 60 letras, espacios, apóstrofo y guion; teléfono: hasta 30 dígitos, espacios, «+» y guion; dirección: hasta 150 (07A P-07) | 07B socios.dominio, modelo global, sec_cu01_p3 / sec_cu02 (sin mensajes nuevos) |
+| SO7-2 | Cambio | CU-01 | `ServicioSocios.registrarSocio` (constantes privadas `PATRON_EMAIL`, `LARGO_MAXIMO_EMAIL`) | No validaba el formato del usuario ni el largo del correo; correo tal como se escribió | Recorta el usuario y pasa el correo a minúsculas antes de validar; usuario con `Usuario.PATRON_USERNAME`, correo con formato y hasta 120 (07A P-07: «Se guarda en minúsculas») | sec_cu01_p3 |
+| SO7-3 | Cambio | CU-01, CU-02 | `VistaFormularioSocio` (validadores del `Binder`) | Nombre/apellido solo largo; teléfono, dirección, usuario sin validador | Mismas reglas que SO7-1/SO7-2 junto al campo; el del usuario no aplica cuando el campo está oculto (modificación) | 07A P-07 |
+
+### cuotas, pagos, configuración y P-03 (CU-13, CU-35, CU-36, CU-37, CU-41)
+
+| # | Tipo | CU | Elemento | Antes (6.1) | Ahora (7.0) | Diagramas |
+|---|---|---|---|---|---|---|
+| P7-1 | Cambio | CU-35 | `PresentadorEstadoCuenta.cargar` (constante `MENSAJE_PAGO_DESHABILITADO`) | Con la pasarela deshabilitada el titular no veía botones ni explicación | Titular + pasarela deshabilitada + cuota pagable → «El pago puede realizarse en la administración del club» (flujo Pago online deshabilitado) | sec_cu35_p1 |
+| P7-2 | Cambio | CU-35 | `VistaEstadoCuenta.acciones` | «Pagar online» seguía habilitado mientras se creaba la intención | `setDisableOnClick(true)`; la recarga tras un error lo vuelve a crear habilitado | 07A P-25 |
+| P7-3 | Cambio | CU-35 | `PasarelaSimuladaAdapter`: constructor `(urlBase, servicioPagos, reloj)`, `obtenerIntencion`, `resolverPago`, `vencida(intencion)` (privado) | Una intención vencida seguía ofreciendo Aprobar/Rechazar | Intención inexistente o vencida (`venceEn` anterior a `reloj.ahora()`): `obtenerIntencion` devuelve `null` (P-27 no ofrece botones) y `resolverPago` lanza `ErrorNegocio` sin notificar | 07B pagos.integracion, sec_cu35 (P-27) |
+| P7-4 | Agregado | CU-37 | `PresentadorPagosComprobantes.cargarInicial(filtro)` y `cargar(filtro, inicial)` (privado); `VistaPagosComprobantes.leerFiltro()` (privado) | Sin pagos, la primera carga mostraba «Ningún pago cumple el filtro» por el rango inicial | Carga inicial sin pagos → «No hay pagos registrados» (flujo Sin pagos); «Filtrar» conserva su mensaje | sec_cu37 |
+| P7-5 | Cambio | CU-36 | `PresentadorPagoManual.alBuscarGrupo`; `VistaPagoManual.marcarCampo` | Búsqueda vacía o de 1 carácter listaba grupos | 2 a 60 caracteres; si no, marca el campo «Buscar grupo» con «Ingrese entre 2 y 60 caracteres» sin llamar a la fachada | sec_cu36_p1 |
+| P7-6 | Agregado | CU-41 | `DisposicionPrincipal.actualizarNombreClub()`; `PantallaConfiguracionClub.actualizarNombreClub()` (implementada en `VistaConfiguracionClub`); `PresentadorConfiguracionClub.alGuardar` la llama | El encabezado seguía con el nombre anterior hasta recargar | Después de guardar, el encabezado muestra el nombre nuevo (07A P-34) | sec_cu41, 07B |
+| P7-7 | Cambio | CU-13 | `VistaRestablecerClave.beforeEnter` (constante `RUTA`) | El token quedaba en la barra de direcciones | Después de leerlo, `history.replaceState(null, "restablecer-clave")` antes de responder (07A P-03) | 07A P-03 |
+
+### recursos, agenda y reservas (CU-20, CU-23, CU-26 a CU-33)
+
+| # | Tipo | CU | Elemento | Antes (6.1) | Ahora (7.0) | Diagramas |
+|---|---|---|---|---|---|---|
+| R7-1 | Agregado | CU-20, CU-23 | `PresentadorDeportes.alConflicto`, `PresentadorCanchas.alConflicto` (atributos `idDeporteEnBaja`, `idCanchaEnBaja`) | Un conflicto al confirmar la baja solo mostraba el mensaje | Si ocurre en el segundo paso de la baja: mensaje por omisión, recarga la grilla y repite `alDesactivar(id)` con la lista actualizada (02D «Vuelve al paso 3») | sec_cu20, sec_cu23 |
+| R7-2 | Cambio | CU-23 | `VistaCanchas` (columna «Desactivar») | En todas las filas | Solo en canchas activas (`FilaCancha::activa`, 07A P-16) | 07A P-16 |
+| R7-3 | Cambio | CU-26 | `PresentadorDisponibilidadCanchas.cargar`, `alCambiarDeporte`, `alConsultar`, `mostrarRangoCalendario` | Deporte opcional (sin deporte se listaban turnos de todos), canchas de todos los deportes, calendario desde ahora + anticipación mínima | Deporte obligatorio («Elija el deporte.»), primer deporte activo por omisión y canchas de ese deporte; calendario de hoy a hoy + `anticipacionMaximaDias`, valor inicial hoy (07A P-19) | sec_cu26_p1/p2 |
+| R7-4 | Agregado | CU-26 | `PantallaDisponibilidadCanchas.mostrarSinDeportes(mensaje)` | Sin deportes activos los filtros seguían habilitados | Deshabilita filtros y «Consultar» y reemplaza la grilla por el mensaje (flujo Sin deportes activos) | sec_cu26_p1, 07B |
+| R7-5 | Cambio | CU-26, CU-27, CU-28 | `VistaDisponibilidadCanchas` (columna «Reservar») | En todos los turnos | Solo en turnos LIBRE (07A P-19) | 07A P-19 |
+| R7-6 | Cambio | CU-31, CU-32, CU-33 | `VistaReservasClub` (columnas «Modificar»/«Cancelar», predicado privado `confirmada`) | En todas las filas | Solo en reservas CONFIRMADA (07A P-22) | 07A P-22 |
+| R7-7 | Cambio | CU-33 | `ServicioReservas.cancelarReservaAdministrativa` (constantes `MOTIVO_MINIMO`, `MOTIVO_MAXIMO`) | Motivo solo obligatorio | 3 a 200 caracteres: `ErrorNegocio("motivo", "El motivo debe tener entre 3 y 200 caracteres.")` (07A diálogo de cancelación) | sec_cu33 |
+| R7-8 | Agregado | CU-30, CU-33 | `PresentadorMisReservas.recargarConDetalle`, `PresentadorReservasClub.recargarConDetalle` (privados; atributo `idReservaEnCurso`) | Tras cancelar o ante un conflicto se vaciaba el detalle | Recarga la grilla y vuelve a mostrar el detalle de la reserva (07A P-21/P-22) | sec_cu30, sec_cu33 |
+| R7-9 | Agregado | CU-29 | `PresentadorMisReservas.cargarInicial()`; `PantallaMisReservas.mostrarFiltro(desde, hasta, estado)` | Primera carga sin filtro (todos los estados y fechas) | Estado «Vigentes» (CONFIRMADA) y de hoy a hoy + 30 (07A P-21) | sec_cu29 |
+| R7-10 | Cambio | CU-29, CU-31 | `FiltroReservas.validar()` (constante `AMPLITUD_MAXIMA_DIAS = 366`) | Sin tope | `hasta − desde` de hasta 366 días; si no, `ErrorNegocio("hasta", …)` (07A P-21, P-22) | sec_cu29, sec_cu31 |
+| R7-11 | Cambio | CU-27, CU-28 | `DialogoConfirmarReserva` («Confirmar» con `setDisableOnClick`); `PantallaConfirmarReserva.habilitarConfirmacion(habilitado)`; `PresentadorConfirmarReserva.alConfirmar` | El botón seguía habilitado mientras se procesaba | Se deshabilita y vuelve a habilitarse si la fachada rechaza (07A P-20) | sec_cu27, sec_cu28 |
+| R7-12 | Cambio | CU-28 | `PantallaDisponibilidadCanchas.abrirConfirmacion(turno, idSocio, socio)`, `DialogoConfirmarReserva(presentador, turno, idSocio, socio)`, `PresentadorConfirmarReserva.alAbrir(turno, idSocio, socio)` | P-20 mostraba «Socio n.º id» | Muestra «apellido, nombre (DNI)» del socio elegido (07A P-20) | sec_cu28, 07B |
+| R7-13 | Cambio | CU-28 | `PresentadorDisponibilidadCanchas.alBuscarSocio` | Texto libre (vacío listaba a todos) y socios inactivos | 2 a 60 caracteres; solo socios ACTIVA (`CriterioBusquedaSocio` con `EstadoCuenta.ACTIVA`) (07A P-19 modo administrador) | sec_cu28 |
+| R7-14 | Cambio | CU-32 | `PresentadorModificarReserva.alGuardar` (atributo `ultimoFiltroTurnos`); constante `ValidadorTurnoLibre.MENSAJE_TURNO_OCUPADO` | Tras «turno ocupado» la grilla quedaba vieja | Vuelve a consultar los turnos con el último filtro (02D 13.2, 07A P-23). Reconoce el caso por el texto del `ErrorNegocio`, igual en `ValidadorTurnoLibre` y en la traducción de 23P01 de `BrokerBaseDatos` | sec_cu32 |
+
+### socios y grupos (CU-02 a CU-10)
+
+| # | Tipo | CU | Elemento | Antes (6.1) | Ahora (7.0) | Diagramas |
+|---|---|---|---|---|---|---|
+| G7-1 | Agregado | CU-02, CU-04 | `PresentadorListadoSocios.alEntrar()` (atributo `ultimoCriterio`); `PantallaListadoSocios.mostrarCriterio(criterio)` | Al entrar buscaba sin estado (activos e inactivos) y olvidaba la búsqueda | Estado inicial ACTIVA y se conserva el último criterio al volver de la ficha (07A P-06) | sec_cu02/sec_cu04 (P-06) |
+| G7-2 | Cambio | CU-02 | `PresentadorFormularioSocio.alGuardar` (atributo `categoriaActual`, `detectarCategoria` privado) | Un error en `idCategoria` solo marcaba el campo | Marca el campo y recarga las categorías activas, conservando la actual del socio (02D FA5) | sec_cu02 |
+| G7-3 | Cambio | CU-02 | `VistaFormularioSocio.mostrarFormulario` | Correo visible de solo lectura en la modificación | Correo oculto; sus validadores no aplican mientras está oculto (07A P-07) | 07A P-07 |
+| G7-4 | Cambio | CU-02, CU-03, CU-07 | `VistaFichaSocio.mostrarFicha` | Con el socio inactivo solo se ocultaba «Desactivar» | También «Modificar», «Modificar acceso» y «Asociar»; agrega «Socio dado de baja» (07A P-08) | 07A P-08 |
+| G7-5 | Cambio | CU-03 | `PresentadorDesactivarSocio.alAbrir` (`consultarAfectadas` privado) | Socio ya inactivo: el diálogo quedaba abierto | Muestra el motivo, cierra el diálogo y recarga P-08 (FA1) | sec_cu03_p1 |
+| G7-6 | Cambio | CU-03 | `PresentadorDesactivarSocio.alConfirmar` (`registrandoError` privado) | Titular inválido: solo el mensaje | Quita el candidato rechazado y repite el primer paso (FA6, 02D «Vuelve al paso 3») | sec_cu03_p2 |
+| G7-7 | Cambio | CU-05 | `ResumenPerfil.desde` (`MAXIMO_PROXIMAS_RESERVAS = 5`); `PresentadorInicioSocio.cargar`; `VistaInicioSocio` | Todas las próximas reservas; sin aviso de cuota vencida | Hasta 5, por fecha y hora; con la cuota VENCIDA muestra «Su grupo tiene una cuota vencida: no podrá registrar reservas nuevas hasta pagarla» (07A P-05) | sec_cu05 |
+| G7-8 | Agregado | CU-08, CU-09, CU-10 | `FichaGrupo.admiteDesignarTitular(fila)`, `FichaGrupo.admiteQuitar(fila)`; `VistaGrupoFamiliar` | Acciones en todas las filas (se podía designar al mismo titular) | «Designar titular» solo en integrantes activos no titulares de un grupo vigente; «Quitar» solo en no titulares de un grupo vigente con más de un integrante; sin «Asociar» si el grupo no es vigente (07A P-11) | 07A P-11, 07B |
+| G7-9 | Cambio | CU-08, CU-09, CU-10 | `PresentadorGrupoFamiliar.alCambiarTitular`, `alQuitar`, `alBuscarGrupo` | Sin recarga tras un error; con un resultado solo listaba | Recarga el grupo si la fachada rechaza; con un único resultado abre el detalle (07A P-11) | sec_cu08, sec_cu09, sec_cu10 |
+| G7-10 | Cambio | CU-07 | `PresentadorAsociarSocio.alBuscar` (`MENSAJE_TEXTO`); `DialogoAsociarSocio` | Texto vacío listaba todos; «Confirmar» siempre habilitado | 2 a 60 caracteres en el campo `texto`; «Confirmar» se habilita al elegir un grupo (07A P-12) | sec_cu07 |
+| G7-11 | Agregado | CU-06 | `PantallaCategorias.marcarActiva()`; `PresentadorCategorias.alGuardar`; `VistaCategorias` (validadores `hastaDosDecimales`, `noSuperaMaximo`, `CampoDinero.montoIngresado()`) | «Categoría en uso» no volvía a marcar «Activa»; el importe se redondeaba y no tenía tope | Vuelve a marcar «Activa» y muestra el motivo; importe con hasta 2 decimales y hasta 9.999.999.999,99 (07A P-10) | sec_cu06 |
+
+### A decidir (no se cambió el código)
+
+Diferencias entre 07A/02D y el código donde no está claro que el código esté mal. El detalle con líneas está en la
+nota `impl7_auditoria_tipo5.md` de la carpeta compartida.
+
+- CU-02 P-07: la fachada acepta guardar un socio cuya categoría (sin cambiar) quedó inactiva; 07A dice que la rechaza, 02D dice «si cambió, esté activa».
+- CU-02: el código exige fecha de nacimiento anterior a `fechaAlta`; 07A dice «anterior a la fecha actual».
+- CU-02/04 P-06: no existen la columna «Grupo» ni el enlace «Categorías» del 07A (hay opción de menú).
+- CU-03 P-08: 07A muestra las reservas canceladas «Cancelada / Baja de socio»; la ficha solo lista las futuras confirmadas.
+- CU-05 P-05: un solo botón «Ver estado de cuenta y pagar» en lugar de «Pagar cuota» condicional más el enlace; P-25 dice «No hay cuotas pendientes de pago.» y 07A «Sin cuotas emitidas».
+- CU-08: 07A describe un diálogo «Cambiar titular» con combo; el código confirma por fila.
+- CU-12: cerrar sesión revoca todos los tokens persistentes de la cuenta, no solo el del navegador (02D).
+- CU-13 P-03: la vista no valida 15–64 antes de llamar (lo hace el servidor), limpia los dos campos tras un rechazo y no tiene el contador «N de 15 a 64».
+- CU-11/CU-13: sin largo máximo en `LoginForm` ni en el correo de P-02.
+- CU-11/CU-15/CU-16: faltan textos de ayuda del 07A (casilla «Mantener la sesión iniciada», ícono del tipo de cuenta, aviso «Al guardar se cierran las sesiones»).
+- CU-15 P-14 modificación: 07A no repite la regla de caracteres del usuario; se dejó 4–50 sin espacios.
+- CU-20: falta la etiqueta «Efecto de la baja» del diálogo (07A).
+- CU-24: el tope superior del feriado solo se controla en la interfaz (02D solo pide fecha futura).
+- CU-26 P-19: 07A dibuja una grilla horario × cancha con leyenda y el código muestra una lista. La columna «Ocupado por» está siempre vacía, y 07A y 02D se contradicen sobre si el administrador la ve.
+- CU-26: la fachada `consultarDisponibilidad` no rechaza un `idDeporte` nulo (ahora lo impide P-19).
+- CU-26: «No hay turnos libres para la fecha elegida.» frente a 07A «No hay turnos libres para la selección» (literal: lo copia el documento).
+- CU-28: el estado de cuota del socio elegido usa la última cuota emitida, no «alguna vencida».
+- CU-30/33: «Cancelar» visible en reservas confirmadas que ya comenzaron; 07A se contradice (619/2483 frente a 2305/2381).
+- CU-31: la paginación de P-22 no es diferida; Socio sin tope de 60; sin tooltip del plazo de modificación; P-21 sin `registradaPor`/`fechaCreacion`; notificación FALLIDA sin rojo.
+- CU-32: «Guardar modificación» siempre habilitado; P-23 se abre aunque la reserva no sea modificable.
+- CU-34: una sola entrada de auditoría por la configuración, no una por cada medio nuevo (02D).
+- CU-35 P-26: no informa qué cuotas canceló el saldo ni el número de comprobante; la ruta P-27 se registra aunque el modo sea MERCADO_PAGO.
+- CU-36: un conflicto muestra el mensaje genérico en lugar de «La cuota ya fue pagada»; «Volver» de P-29 va a P-28 (07A se contradice).
+- CU-38: los totales están debajo de la grilla, no como fila en negrita.
+
+### Defectos encontrados y NO corregidos (agregan elementos de pantalla; los decide el usuario)
+
+- CU-04 P-08: pestaña «Pagos» y enlace «Volver al listado».
+- CU-05 P-24: pestaña «Mis reservas» y texto «El titular del grupo es …».
+- CU-10 P-11: acción «Ver ficha» por integrante y enlace «Volver».
+- CU-07 P-12: enlace a P-11 en el error de titular.
+- CU-03/CU-09: foco inicial en «Cancelar» de los diálogos (`DialogoConfirmacion` es común).
+- CU-11/CU-41: P-01, P-02 y P-03 no muestran el nombre del club.
+- CU-40: P-04 no muestra la fecha del panel.
+- CU-15: volver a P-08 cuando se llegó desde la ficha.
+- CU-27 a CU-33: enlace «Registrar reserva manual» a P-19; filtro «Cancha» en P-22; datos de la reserva en el diálogo de cancelación; botón «Consultar disponibilidad» sin reservas; aviso «La cancelación no genera cargos ni reintegros»; «Sin costo» y aviso de correo en P-20; enlaces a P-25/P-30 al rechazar por cuota vencida; marca «Actual» y combo «Deporte» en P-23.
