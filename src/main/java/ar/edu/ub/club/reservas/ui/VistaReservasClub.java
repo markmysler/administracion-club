@@ -86,8 +86,8 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
         reservas.agregarColumna("Horario", f -> FormatoUI.hora(f.horaInicio()) + " a " + FormatoUI.hora(f.horaFin()));
         reservas.agregarColumna("Estado", FilaReserva::estado);
         reservas.agregarColumnaAccion("Detalle", f -> presentador.alSeleccionar(f.id()));
-        reservas.agregarColumnaAccion("Modificar", f -> presentador.alModificar(f.id()));
-        reservas.agregarColumnaAccion("Cancelar", f -> pedirMotivoCancelacion(f.id()));
+        reservas.agregarColumnaAccion("Modificar", f -> presentador.alModificar(f.id()), this::confirmada);
+        reservas.agregarColumnaAccion("Cancelar", f -> pedirMotivoCancelacion(f.id()), this::confirmada);
         detalle.setPadding(false);
         getContent().add(new H2("Reservas del club"), filtros, reservas, detalle);
     }
@@ -195,6 +195,18 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
         dialogo.pedirMotivo(true);
         dialogo.alConfirmar(motivo -> presentador.alCancelar(idReserva, motivo));
         dialogo.abrir();
+    }
+
+    /**
+     * Indica si la fila es de una reserva CONFIRMADA: solo en ellas se ofrecen «Modificar» y «Cancelar» por fila
+     * (CU-32, CU-33 flujo Reserva no vigente).
+     *
+     * <p>Casos de uso: CU-31, CU-32, CU-33
+     * @param fila fila de la grilla
+     * @return true si su estado es CONFIRMADA
+     */
+    private boolean confirmada(FilaReserva fila) {
+        return "CONFIRMADA".equals(fila.estado());
     }
 
     /**

@@ -49,16 +49,18 @@ public class PresentadorConfirmarReserva extends PresentadorBase<PantallaConfirm
     }
 
     /**
-     * Guarda el turno y el socio y le pide al diálogo que los muestre (paso 2 de CU-27, paso 8 de CU-28).
+     * Guarda el turno y el socio y le pide al diálogo que los muestre (paso 2 de CU-27, paso 8 de CU-28); el socio
+     * se muestra como «apellido, nombre (DNI)», el texto que armó P-19 al elegirlo.
      *
      * <p>Casos de uso: CU-27, CU-28
      * @param turno turno elegido
      * @param idSocio socio elegido por el administrador o {@code null}
+     * @param socio texto del socio elegido, «apellido, nombre (DNI)», o {@code null}
      */
-    public void alAbrir(FilaTurno turno, Long idSocio) {
+    public void alAbrir(FilaTurno turno, Long idSocio, String socio) {
         this.turno = turno;
         this.idSocio = idSocio;
-        pantalla.mostrarTurno(turno, idSocio == null ? null : "Socio n.º " + idSocio);
+        pantalla.mostrarTurno(turno, idSocio == null ? null : socio);
     }
 
     /**
@@ -67,15 +69,22 @@ public class PresentadorConfirmarReserva extends PresentadorBase<PantallaConfirm
      * ServicioReservas.registrarReservaManual(usuarioActual.obtenerAdministrador(), idSocio, turno.idCancha,
      * turno.aTurno()): Reserva}; si se registró, {@code cerrarConExito()} dispara {@code DialogoResueltoEvento}; si
      * el turno se ocupó entretanto ({@code ErrorNegocio}) {@code consultar} muestra el aviso y, al cerrar el
-     * diálogo, la vista anfitriona recarga la grilla.
+     * diálogo, la vista anfitriona recarga la grilla. «Confirmar» queda deshabilitado mientras se procesa y se
+     * vuelve a habilitar si la operación falla.
      *
      * <p>Casos de uso: CU-27, CU-28
      */
     public void alConfirmar() {
-        consultar(() -> idSocio == null
+        pantalla.habilitarConfirmacion(false);
+        boolean registrada = consultar(() -> idSocio == null
                 ? servicioReservas.reservarOnline(socioActual.obtener(), turno.idCancha(), turno.aTurno())
                 : servicioReservas.registrarReservaManual(usuarioActual.obtenerAdministrador(), idSocio,
                         turno.idCancha(), turno.aTurno()))
-                .ifPresent(r -> pantalla.cerrarConExito());
+                .isPresent();
+        if (registrada) {
+            pantalla.cerrarConExito();
+        } else {
+            pantalla.habilitarConfirmacion(true);
+        }
     }
 }

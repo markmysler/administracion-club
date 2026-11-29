@@ -29,39 +29,51 @@ public class DialogoConfirmarReserva extends DialogoBase implements PantallaConf
     /** Texto con cancha, fecha y horario. */
     private final Paragraph datosTurno = new Paragraph();
 
+    /** Texto del socio elegido, «apellido, nombre (DNI)» ({@code null}: reserva online). */
+    private final String socio;
+
     /** Texto con el socio de la reserva manual. */
     private final Paragraph datosSocio = new Paragraph();
 
+    /** Botón «Confirmar» (se deshabilita mientras se procesa la reserva). */
+    private final Button confirmar = new Button("Confirmar");
+
     /**
-     * Arma el diálogo y vincula el presentador.
+     * Arma el diálogo y vincula el presentador. «Confirmar» se deshabilita al pulsarlo para no registrar dos
+     * reservas; el presentador lo vuelve a habilitar si la operación falla.
      *
      * <p>Casos de uso: CU-27, CU-28
      * @param presentador presentador de P-20
      * @param turno turno elegido
      * @param idSocio socio elegido o {@code null}
+     * @param socio texto del socio elegido, «apellido, nombre (DNI)», o {@code null}
      */
-    public DialogoConfirmarReserva(PresentadorConfirmarReserva presentador, FilaTurno turno, Long idSocio) {
+    public DialogoConfirmarReserva(PresentadorConfirmarReserva presentador, FilaTurno turno, Long idSocio,
+                                   String socio) {
         this.presentador = presentador;
         this.turno = turno;
         this.idSocio = idSocio;
+        this.socio = socio;
         presentador.vincular(this);
         getContent().setHeaderTitle("Confirmar reserva");
         datosSocio.setVisible(false);
         getContent().add(new VerticalLayout(datosTurno, datosSocio));
-        Button confirmar = new Button("Confirmar", e -> presentador.alConfirmar());
+        confirmar.setDisableOnClick(true);
+        confirmar.addClickListener(e -> presentador.alConfirmar());
         confirmar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         Button cerrar = new Button("Cerrar", e -> cerrar());
         getContent().getFooter().add(cerrar, confirmar);
     }
 
     /**
-     * Abre el diálogo y pide al presentador que muestre el turno (sec_cu27_p1: «create»; abrir(); alAbrir).
+     * Abre el diálogo y pide al presentador que muestre el turno y el socio (sec_cu27_p1: «create»; abrir();
+     * alAbrir).
      *
      * <p>Casos de uso: CU-27, CU-28
      */
     @Override
     public void abrir() {
-        presentador.alAbrir(turno, idSocio);
+        presentador.alAbrir(turno, idSocio, socio);
         super.abrir();
     }
 
@@ -103,6 +115,17 @@ public class DialogoConfirmarReserva extends DialogoBase implements PantallaConf
                 + FormatoUI.hora(turno.horaInicio()) + " a " + FormatoUI.hora(turno.horaFin()));
         datosSocio.setVisible(socio != null);
         datosSocio.setText(socio == null ? "" : "Socio: " + socio);
+    }
+
+    /**
+     * Habilita o deshabilita el botón «Confirmar».
+     *
+     * <p>Casos de uso: CU-27, CU-28
+     * @param habilitado true para habilitarlo
+     */
+    @Override
+    public void habilitarConfirmacion(boolean habilitado) {
+        confirmar.setEnabled(habilitado);
     }
 
     /**

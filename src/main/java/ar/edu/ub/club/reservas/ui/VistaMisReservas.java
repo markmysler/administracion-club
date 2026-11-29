@@ -21,6 +21,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteParameters;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -89,7 +90,8 @@ public class VistaMisReservas extends VistaProtegida implements PantallaMisReser
     }
 
     /**
-     * Gancho de {@code VistaProtegida}: carga todas las reservas del socio (paso 1).
+     * Gancho de {@code VistaProtegida}: carga las reservas del socio con el filtro inicial (paso 1,
+     * {@code presentador.cargarInicial()}).
      *
      * <p>Casos de uso: CU-29
      * @param parametros parámetros de la ruta (no se usan)
@@ -97,7 +99,21 @@ public class VistaMisReservas extends VistaProtegida implements PantallaMisReser
      */
     @Override
     protected void alEntrar(RouteParameters parametros, QueryParameters consulta) {
-        presentador.cargar(new FiltroReservas());
+        presentador.cargarInicial();
+    }
+
+    /**
+     * Precarga las fechas y el estado del filtro.
+     *
+     * <p>Casos de uso: CU-29
+     * @param desde fecha inicial
+     * @param hasta fecha final
+     * @param estadoInicial estado de la reserva o {@code null}
+     */
+    @Override
+    public void mostrarFiltro(LocalDate desde, LocalDate hasta, String estadoInicial) {
+        fechas.fijar(desde, hasta);
+        estado.setValue(estadoInicial);
     }
 
     /**

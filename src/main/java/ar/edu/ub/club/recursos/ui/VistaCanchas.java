@@ -91,7 +91,8 @@ public class VistaCanchas extends VistaProtegida implements PantallaCanchas {
     }
 
     /**
-     * Arma el filtro, la grilla con sus acciones por fila, el botón «Nueva cancha» y el panel de edición.
+     * Arma el filtro, la grilla con sus acciones por fila (la acción «Desactivar» solo en las canchas activas),
+     * el botón «Nueva cancha» y el panel de edición.
      *
      * <p>Casos de uso: CU-21, CU-22, CU-23
      */
@@ -113,7 +114,7 @@ public class VistaCanchas extends VistaProtegida implements PantallaCanchas {
         tabla.agregarColumna("Características", f -> f.caracteristicas() == null ? "" : f.caracteristicas());
         tabla.agregarColumna("Estado", f -> f.activa() ? "Activa" : "Inactiva");
         tabla.agregarColumnaAccion("Modificar", presentador::alEditar);
-        tabla.agregarColumnaAccion("Desactivar", f -> presentador.alDesactivar(f.id()));
+        tabla.agregarColumnaAccion("Desactivar", f -> presentador.alDesactivar(f.id()), FilaCancha::activa);
 
         TextField nombre = new TextField("Nombre");
         nombre.setMaxLength(40);

@@ -25,4 +25,12 @@ public interface PantallaConfirmarReserva extends PantallaBase {
      * <p>Casos de uso: CU-27, CU-28
      */
     void cerrarConExito();
+
+    /**
+     * Habilita o deshabilita «Confirmar» (deshabilitado mientras se procesa, para no registrar dos reservas).
+     *
+     * <p>Casos de uso: CU-27, CU-28
+     * @param habilitado true para habilitarlo
+     */
+    void habilitarConfirmacion(boolean habilitado);
 }

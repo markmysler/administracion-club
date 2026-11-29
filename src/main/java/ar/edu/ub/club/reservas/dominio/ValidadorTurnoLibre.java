@@ -13,6 +13,12 @@ import java.util.List;
  */
 public class ValidadorTurnoLibre extends ValidadorReservaEncadenado {
 
+    /**
+     * Mensaje del rechazo por turno ocupado (el mismo que traduce {@code BrokerBaseDatos} de la restricción de
+     * exclusión); P-23 lo reconoce para recargar la grilla de turnos (CU-32 flujo Turno ocupado).
+     */
+    public static final String MENSAJE_TURNO_OCUPADO = "El turno ya fue reservado; elija otro turno.";
+
     /** Turnos de otras reservas confirmadas de la cancha en la fecha. */
     private final List<Turno> ocupados;
 
@@ -38,7 +44,7 @@ public class ValidadorTurnoLibre extends ValidadorReservaEncadenado {
     protected void verificar(SolicitudReserva s) {
         for (Turno ocupado : ocupados) {
             if (ocupado.seSuperponeCon(s.getTurno())) {
-                throw new ErrorNegocio("El turno ya fue reservado; elija otro turno.");
+                throw new ErrorNegocio(MENSAJE_TURNO_OCUPADO);
             }
         }
     }

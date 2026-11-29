@@ -1,6 +1,7 @@
 package ar.edu.ub.club.reservas.ui;
 
 import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
+import ar.edu.ub.club.accesos.dominio.EstadoCuenta;
 import ar.edu.ub.club.agenda.aplicacion.FiltroDisponibilidad;
 import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
 import ar.edu.ub.club.agenda.dominio.ReglaReserva;
@@ -22,7 +23,6 @@ import ar.edu.ub.club.socios.ui.FilaSocio;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -54,8 +54,20 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
     /** Verificación polimórfica de permisos (¿es administrativo?). */
     private final ControlAcceso controlAcceso;
 
+    /** Mensaje que reemplaza la grilla cuando no hay deportes activos (CU-26 flujo Sin deportes activos). */
+    static final String SIN_DEPORTES = "No hay canchas disponibles para reservar.";
+
+    /** Largo mínimo del texto de búsqueda de socio (CU-28 paso 3). */
+    private static final int MINIMO_BUSQUEDA = 2;
+
+    /** Largo máximo del texto de búsqueda de socio (CU-28 paso 3). */
+    private static final int MAXIMO_BUSQUEDA = 60;
+
     /** Socio elegido por el administrador para la reserva manual ({@code null}: reserva online del socio). */
     private Long idSocioElegido;
+
+    /** Texto del socio elegido, «apellido, nombre (DNI)», que P-20 muestra en la reserva manual. */
+    private String socioElegido;
 
     /**
      * Crea el presentador (bean de Spring de alcance de UI).
@@ -78,16 +90,19 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
     }
 
     /**
-     * {@code ServicioRecursos.listarDeportes()} y {@code listarCanchas(null)} (filtros; sin deportes activos informa
-     * que no hay canchas, FA1); {@code ServicioAgenda.consultarReglas(): ReglaReserva} para acotar el calendario de
-     * fechas a la anticipación mínima y máxima (RN-13) → {@code pantalla.mostrarRangoCalendario(desde, hasta)};
-     * {@code pantalla.mostrarEleccionSocio(controlAcceso.tienePermiso(usuarioActual.obtener(),
+     * {@code ServicioRecursos.listarDeportes()} y {@code listarCanchas(null)} (filtros: deportes activos, con el
+     * primero elegido por omisión, y las canchas de ese deporte); sin deportes activos, {@code
+     * pantalla.mostrarSinDeportes("No hay canchas disponibles para reservar.")} deshabilita los filtros (flujo Sin
+     * deportes activos); {@code ServicioAgenda.consultarReglas(): ReglaReserva} para acotar el calendario de fechas
+     * entre hoy y hoy + {@code anticipacionMaximaDias} (RN-13) → {@code pantalla.mostrarRangoCalendario(desde,
+     * hasta)}; {@code pantalla.mostrarEleccionSocio(controlAcceso.tienePermiso(usuarioActual.obtener(),
      * GESTIONAR_RESERVAS_CLUB))}.
      *
      * <p>Casos de uso: CU-26, CU-28
      */
     public void cargar() {
         idSocioElegido = null;
+        socioElegido = null;
         Optional<List<Deporte>> deportes = consultar(servicioRecursos::listarDeportes);
         if (deportes.isEmpty()) {
             return;
@@ -95,11 +110,15 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
         List<OpcionSeleccion> opcionesDeporte = deportes.get().stream().filter(Deporte::estaActivo)
                 .map(d -> new OpcionSeleccion(d.getId(), d.getNombre())).toList();
         if (opcionesDeporte.isEmpty()) {
-            pantalla.mostrarMensaje("No hay canchas disponibles para reservar.");
+            pantalla.mostrarSinDeportes(SIN_DEPORTES);
             return;
         }
+        Long idPrimerDeporte = opcionesDeporte.get(0).id();
         List<OpcionSeleccion> opcionesCancha = consultar(() -> servicioRecursos.listarCanchas(null))
-                .map(this::opcionesCancha).orElse(List.of());
+                .map(canchas -> opcionesCancha(canchas.stream()
+                        .filter(c -> c.getDeporte() != null && idPrimerDeporte.equals(c.getDeporte().getId()))
+                        .toList()))
+                .orElse(List.of());
         pantalla.mostrarFiltros(opcionesDeporte, opcionesCancha);
         consultar(servicioAgenda::consultarReglas).ifPresent(this::mostrarRango);
         pantalla.mostrarEleccionSocio(esAdministrativo());
@@ -109,9 +128,13 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
      * {@code ServicioRecursos.listarCanchas(idDeporte)} → {@code pantalla.mostrarCanchas(opciones)}.
      *
      * <p>Casos de uso: CU-26
-     * @param idDeporte deporte elegido ({@code null}: todos)
+     * @param idDeporte deporte elegido ({@code null}: sin deporte, el combo de canchas queda vacío)
      */
     public void alCambiarDeporte(Long idDeporte) {
+        if (idDeporte == null) {
+            pantalla.mostrarCanchas(List.of());
+            return;
+        }
         consultar(() -> servicioRecursos.listarCanchas(idDeporte))
                 .ifPresent(canchas -> pantalla.mostrarCanchas(opcionesCancha(canchas)));
     }
@@ -119,7 +142,8 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
     /**
      * {@code ServicioAgenda.consultarDisponibilidad(filtro): List<TurnoDisponible>} → {@code FilaTurno.desde(t,
      * esAdministrador)} ({@code esAdministrador} = {@code controlAcceso.tienePermiso(usuarioActual.obtener(),
-     * GESTIONAR_RESERVAS_CLUB)}); los errores de la fecha (FA2 a FA4) los muestra {@code consultar}.
+     * GESTIONAR_RESERVAS_CLUB)}); los errores de la fecha (FA2 a FA4) los muestra {@code consultar}. El deporte y la
+     * fecha son obligatorios.
      *
      * <p>Casos de uso: CU-26, CU-27, CU-28
      * @param filtro fecha, deporte y cancha
@@ -127,6 +151,10 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
     public void alConsultar(FiltroDisponibilidad filtro) {
         if (filtro == null || filtro.getFecha() == null) {
             pantalla.mostrarError("Elija la fecha a consultar.");
+            return;
+        }
+        if (filtro.getIdDeporte() == null) {
+            pantalla.marcarCampo("idDeporte", "Elija el deporte.");
             return;
         }
         boolean esAdministrador = esAdministrativo();
@@ -140,13 +168,23 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
     }
 
     /**
-     * {@code ServicioSocios.buscarSocios(criterio)} → {@code FilaSocio}; sin coincidencias lo informa (CU-28 FA1).
+     * Valida que el texto tenga de 2 a 60 caracteres (si no, {@code pantalla.marcarCampo("texto", ...)}) y llama a
+     * {@code ServicioSocios.buscarSocios(criterio)} con ese texto y el estado ACTIVA → {@code FilaSocio}; sin
+     * coincidencias lo informa (CU-28 FA1).
      *
      * <p>Casos de uso: CU-28
      * @param criterio texto de búsqueda (DNI o apellido)
      */
     public void alBuscarSocio(CriterioBusquedaSocio criterio) {
-        consultar(() -> servicioSocios.buscarSocios(criterio)).ifPresent(socios -> {
+        String texto = criterio == null || criterio.getTexto() == null ? "" : criterio.getTexto().trim();
+        if (texto.length() < MINIMO_BUSQUEDA || texto.length() > MAXIMO_BUSQUEDA) {
+            pantalla.marcarCampo("texto", "Ingrese entre " + MINIMO_BUSQUEDA + " y " + MAXIMO_BUSQUEDA + " caracteres.");
+            return;
+        }
+        CriterioBusquedaSocio activos = new CriterioBusquedaSocio();
+        activos.setTexto(texto);
+        activos.setEstado(EstadoCuenta.ACTIVA);
+        consultar(() -> servicioSocios.buscarSocios(activos)).ifPresent(socios -> {
             pantalla.mostrarSocios(socios.stream().map(FilaSocio::desde).toList());
             if (socios.isEmpty()) {
                 pantalla.mostrarMensaje("No hay socios que coincidan con la búsqueda.");
@@ -158,7 +196,7 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
      * {@code ServicioSocios.consultarSocio(idSocio): FichaSocio} → {@code
      * pantalla.mostrarSocioElegido(FilaSocio.desde(ficha.socio), FilaCuota.desde(cuotaVigente, false))}, con la
      * cuota más reciente de {@code ficha.estadoCuenta} («Cuota del grupo»; null si no hay). Guarda el socio
-     * elegido para la confirmación.
+     * elegido y su texto «apellido, nombre (DNI)» para la confirmación (P-20).
      *
      * <p>Casos de uso: CU-28
      * @param idSocio socio elegido
@@ -166,16 +204,18 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
     public void alElegirSocio(Long idSocio) {
         consultar(() -> servicioSocios.consultarSocio(idSocio)).ifPresent((FichaSocio ficha) -> {
             idSocioElegido = idSocio;
+            FilaSocio fila = FilaSocio.desde(ficha.getSocio());
+            socioElegido = fila.apellido() + ", " + fila.nombre() + " (" + fila.dni() + ")";
             Cuota vigente = ficha.getEstadoCuenta() == null ? null : ficha.getEstadoCuenta().stream()
                     .filter(c -> c.getFechaEmision() != null)
                     .max(Comparator.comparing(Cuota::getFechaEmision)).orElse(null);
-            pantalla.mostrarSocioElegido(FilaSocio.desde(ficha.getSocio()),
+            pantalla.mostrarSocioElegido(fila,
                     vigente == null ? null : FilaCuota.desde(vigente, false));
         });
     }
 
     /**
-     * {@code pantalla.abrirConfirmacion(turno, idSocioElegido)} (P-20). Solo un turno LIBRE puede reservarse; el
+     * {@code pantalla.abrirConfirmacion(turno, idSocioElegido, socioElegido)} (P-20). Solo un turno LIBRE puede reservarse; el
      * administrador debe elegir antes el socio.
      *
      * <p>Casos de uso: CU-27, CU-28
@@ -190,7 +230,7 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
             pantalla.mostrarError("Elija primero el socio de la reserva.");
             return;
         }
-        pantalla.abrirConfirmacion(turno, idSocioElegido);
+        pantalla.abrirConfirmacion(turno, idSocioElegido, socioElegido);
     }
 
     /**
@@ -217,16 +257,14 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
     }
 
     /**
-     * Calcula el rango de fechas consultables (desde la anticipación mínima hasta la máxima, RN-13) en la zona del
+     * Calcula el rango de fechas consultables (de hoy a hoy + {@code anticipacionMaximaDias}, RN-13) en la zona del
      * club y lo entrega a la pantalla.
      *
      * <p>Casos de uso: CU-26
      * @param regla reglas de reserva
      */
     private void mostrarRango(ReglaReserva regla) {
-        LocalDateTime ahora = LocalDateTime.now(RelojSistema.ZONA_CLUB);
-        LocalDate desde = ahora.plusHours(regla.getAnticipacionMinimaHoras()).toLocalDate();
-        LocalDate hasta = ahora.toLocalDate().plusDays(regla.getAnticipacionMaximaDias());
-        pantalla.mostrarRangoCalendario(desde, hasta);
+        LocalDate hoy = LocalDate.now(RelojSistema.ZONA_CLUB);
+        pantalla.mostrarRangoCalendario(hoy, hoy.plusDays(regla.getAnticipacionMaximaDias()));
     }
 }

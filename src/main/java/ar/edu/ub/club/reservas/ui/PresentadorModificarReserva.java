@@ -5,12 +5,14 @@ import ar.edu.ub.club.agenda.aplicacion.FiltroDisponibilidad;
 import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
 import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.excepciones.ConcurrenciaException;
+import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
 import ar.edu.ub.club.recursos.aplicacion.ServicioRecursos;
 import ar.edu.ub.club.recursos.dominio.Cancha;
 import ar.edu.ub.club.reservas.aplicacion.ServicioReservas;
 import ar.edu.ub.club.reservas.dominio.Reserva;
+import ar.edu.ub.club.reservas.dominio.ValidadorTurnoLibre;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
 import java.time.Duration;
@@ -46,6 +48,9 @@ public class PresentadorModificarReserva extends PresentadorBase<PantallaModific
 
     /** Versión leída al cargar (control optimista). */
     private Integer version;
+
+    /** Último filtro de turnos consultado, para refrescar la grilla después de un rechazo por turno ocupado. */
+    private FiltroDisponibilidad ultimoFiltroTurnos;
 
     /**
      * Crea el presentador (bean de Spring de alcance de UI).
@@ -90,7 +95,8 @@ public class PresentadorModificarReserva extends PresentadorBase<PantallaModific
     }
 
     /**
-     * {@code ServicioAgenda.consultarDisponibilidad(filtro)} → {@code FilaTurno.desde(t, true)}.
+     * {@code ServicioAgenda.consultarDisponibilidad(filtro)} → {@code FilaTurno.desde(t, true)}; guarda el filtro
+     * para volver a consultarlo después de un rechazo por turno ocupado.
      *
      * <p>Casos de uso: CU-32
      * @param filtro fecha, deporte y cancha
@@ -100,6 +106,7 @@ public class PresentadorModificarReserva extends PresentadorBase<PantallaModific
             pantalla.mostrarError("Elija la fecha a consultar.");
             return;
         }
+        ultimoFiltroTurnos = filtro;
         consultar(() -> servicioAgenda.consultarDisponibilidad(filtro))
                 .ifPresent(turnos -> pantalla.mostrarTurnos(turnos.stream().map(t -> FilaTurno.desde(t, true)).toList()));
     }
@@ -107,7 +114,9 @@ public class PresentadorModificarReserva extends PresentadorBase<PantallaModific
     /**
      * {@code ServicioReservas.modificarReserva(usuarioActual.obtenerAdministrador(), idReserva, nuevoTurno.aTurno(),
      * nuevoTurno.idCancha, version): Reserva}; {@code navegarA("reservas-club")}; {@code alConflicto} → mensaje y
-     * {@code cargar(idReserva)}.
+     * {@code cargar(idReserva)}. Si la fachada rechaza el turno por ocupado ({@code ErrorNegocio} con {@code
+     * ValidadorTurnoLibre.MENSAJE_TURNO_OCUPADO}), además de mostrar el mensaje vuelve a consultar los turnos con
+     * el último filtro para refrescar la grilla (flujo Turno ocupado entre la selección y la confirmación).
      *
      * <p>Casos de uso: CU-32
      * @param nuevoTurno turno elegido
@@ -117,12 +126,22 @@ public class PresentadorModificarReserva extends PresentadorBase<PantallaModific
             pantalla.mostrarError("Elija un turno libre.");
             return;
         }
-        consultar(() -> servicioReservas.modificarReserva(usuarioActual.obtenerAdministrador(), idReserva,
-                nuevoTurno.aTurno(), nuevoTurno.idCancha(), version))
-                .ifPresent(r -> {
-                    pantalla.mostrarMensaje("La reserva fue modificada.");
-                    pantalla.navegarA("reservas-club");
-                });
+        boolean[] turnoOcupado = {false};
+        consultar(() -> {
+            try {
+                return servicioReservas.modificarReserva(usuarioActual.obtenerAdministrador(), idReserva,
+                        nuevoTurno.aTurno(), nuevoTurno.idCancha(), version);
+            } catch (ErrorNegocio ex) {
+                turnoOcupado[0] = ValidadorTurnoLibre.MENSAJE_TURNO_OCUPADO.equals(ex.getMensaje());
+                throw ex;
+            }
+        }).ifPresent(r -> {
+            pantalla.mostrarMensaje("La reserva fue modificada.");
+            pantalla.navegarA("reservas-club");
+        });
+        if (turnoOcupado[0] && ultimoFiltroTurnos != null) {
+            alConsultarTurnos(ultimoFiltroTurnos);
+        }
     }
 
     /**
