@@ -4,6 +4,7 @@ import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.pagos.aplicacion.ServicioPagos;
 import ar.edu.ub.club.pagos.dominio.ConfiguracionPasarela;
+import ar.edu.ub.club.pagos.dominio.ResultadoPasarela;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;

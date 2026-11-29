@@ -41,6 +41,17 @@ class ReporteTest {
         private final List<String> pasos = new ArrayList<>();
 
         /**
+         * Tipo del reporte falso.
+         *
+         * <p>Casos de uso: CU-38, CU-39
+         * @return {@code TipoReporte.USO_CANCHAS}
+         */
+        @Override
+        public TipoReporte tipo() {
+            return TipoReporte.USO_CANCHAS;
+        }
+
+        /**
          * Registra la validación y delega en la del método plantilla.
          *
          * <p>Casos de uso: CU-38, CU-39

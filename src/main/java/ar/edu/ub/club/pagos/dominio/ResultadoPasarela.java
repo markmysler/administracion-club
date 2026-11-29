@@ -1,4 +1,4 @@
-package ar.edu.ub.club.pagos.integracion;
+package ar.edu.ub.club.pagos.dominio;
 
 import ar.edu.ub.club.compartido.dominio.Dinero;
 import java.util.UUID;
@@ -8,7 +8,8 @@ import java.util.UUID;
  * Cada adaptador traduce el estado propio de la pasarela a uno de los tres valores del sistema: {@code
  * APROBADO}, {@code RECHAZADO} o {@code Pendiente} (Adapter). Nunca contiene datos de tarjeta (RNF-05).
  *
- * <p>Objeto de comando o de datos de la capa de aplicación.
+ * <p>Objeto de datos del dominio de pagos: lo recibe {@code PagoOnline.registrarRespuestaPasarela} y lo
+ * devuelven los adaptadores de {@code PasarelaPago} (integración depende de dominio, no al revés).
  *
  * <p>Casos de uso: CU-35; tareas programadas: vencimiento de pagos online pendientes
  */

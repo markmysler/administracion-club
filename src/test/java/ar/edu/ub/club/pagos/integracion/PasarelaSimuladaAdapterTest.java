@@ -12,6 +12,7 @@ import ar.edu.ub.club.compartido.dominio.Dinero;
 import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.pagos.aplicacion.ServicioPagos;
+import ar.edu.ub.club.pagos.dominio.ResultadoPasarela;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;

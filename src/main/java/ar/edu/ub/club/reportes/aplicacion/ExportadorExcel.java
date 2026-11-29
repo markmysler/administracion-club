@@ -48,6 +48,17 @@ public class ExportadorExcel implements ExportadorReporte {
     }
 
     /**
+     * Formato de la estrategia: Excel.
+     *
+     * <p>Casos de uso: CU-38, CU-39
+     * @return {@code FormatoExportacion.EXCEL}
+     */
+    @Override
+    public FormatoExportacion formato() {
+        return FormatoExportacion.EXCEL;
+    }
+
+    /**
      * Arma el libro .xlsx del reporte (paso 9 de CU-38, paso 10 de CU-39).
      *
      * <p>Casos de uso: CU-38, CU-39
