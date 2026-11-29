@@ -14,7 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pruebas de {@code PresentadorConfiguracionClub} (P-34): al guardar bien informa «Datos del club actualizados» y
+ * Pruebas de {@code PresentadorConfiguracionClub} (P-34): al guardar bien informa «Datos guardados.» y
  * pide actualizar el nombre del encabezado; si la fachada rechaza, no lo actualiza.
  *
  * <p>Casos de uso: CU-41
@@ -54,7 +54,7 @@ class PresentadorConfiguracionClubTest {
         when(configuracion.getNombre()).thenReturn("Club Nuevo");
         when(servicio.modificar(any())).thenReturn(configuracion);
         presentador.alGuardar(new DatosConfiguracionClub());
-        verify(pantalla).mostrarMensaje("Datos del club actualizados");
+        verify(pantalla).mostrarMensaje("Datos guardados.");
         verify(pantalla).actualizarNombreClub();
     }
 
