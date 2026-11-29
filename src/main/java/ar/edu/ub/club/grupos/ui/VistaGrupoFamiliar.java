@@ -26,7 +26,8 @@ import java.util.List;
 
 /**
  * Vista de la pantalla P-11: búsqueda de grupos y detalle del grupo familiar (integrantes, titular e importe de la
- * próxima cuota) con las acciones cambiar titular y quitar integrante (ambas pasan antes por
+ * próxima cuota) con la acción «Ver ficha» de cada integrante (abre P-08, CU-10 pasos 7 y 8), las acciones
+ * cambiar titular y quitar integrante (ambas pasan antes por
  * {@code DialogoConfirmacion}) y asociar un socio a este grupo (busca el socio y abre P-12 con el grupo
  * preseleccionado).
  *
@@ -107,6 +108,7 @@ public class VistaGrupoFamiliar extends VistaProtegida implements PantallaGrupoF
         integrantes.agregarColumna("Importe", f -> FormatoUI.dinero(f.importe()));
         integrantes.agregarColumna("Estado", FilaIntegrante::estado);
         integrantes.agregarColumna("Titular", f -> f.esTitular() ? "Sí" : "");
+        integrantes.agregarColumnaAccion("Ver ficha", f -> presentador.alVerFicha(f.idSocio()));
         integrantes.agregarColumnaAccion("Designar titular", this::confirmarCambioTitular,
                 f -> ficha != null && ficha.admiteDesignarTitular(f));
         integrantes.agregarColumnaAccion("Quitar del grupo", this::confirmarQuitar,

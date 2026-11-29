@@ -8,8 +8,9 @@ import java.util.List;
 
 /**
  * Objeto de datos de salida de {@code ServicioSocios.consultarSocio} (CU-04): el socio, su grupo vigente, sus
- * reservas futuras (consulta invertida) y las cuotas de su grupo. Lo convierte {@code DetalleSocio.desde(ficha)}.
- * Inmutable, sin comportamiento.
+ * reservas futuras (consulta invertida) y las cuotas de su grupo. Lo convierte {@code DetalleSocio.desde(ficha, pagos)}
+ * junto con los pagos del grupo, que el presentador pide a {@code ServicioPagos.consultarPagos}. Inmutable, sin
+ * comportamiento.
  *
  * <p>Objeto de comando o de datos de la capa de aplicación.
  *

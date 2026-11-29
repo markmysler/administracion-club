@@ -90,6 +90,27 @@ public class PasarelaSimuladaAdapter implements PasarelaPago {
     }
 
     /**
+     * Devuelve el resultado elegido en el simulador para la intención con esa referencia externa (cada intención
+     * se resuelve una sola vez, así que hay a lo sumo uno).
+     *
+     * <p>Agregado en la versión 7.0.
+     *
+     * <p>Casos de uso: CU-35; tareas programadas: vencimiento de pagos online pendientes
+     * @param referenciaExterna Referencia externa del pago del sistema.
+     * @return {@code ResultadoPasarela}, o null si la intención no se resolvió o el simulador no la conoce.
+     */
+    @Override
+    public ResultadoPasarela obtenerResultadoPorReferencia(UUID referenciaExterna) {
+        if (referenciaExterna == null) {
+            return null;
+        }
+        return resultados.values().stream()
+                .filter(r -> referenciaExterna.equals(r.getReferenciaExterna()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
      * En modo simulado siempre es válida.
      *
      * <p>Casos de uso: CU-34

@@ -13,7 +13,7 @@ import java.util.Optional;
 
 /**
  * Presentador de P-11 (búsqueda de grupos y detalle del grupo familiar: integrantes, titular e importe de la
- * próxima cuota; acciones cambiar titular, quitar integrante y asociar un socio a este grupo, que abre P-12 con
+ * próxima cuota; acciones ver la ficha de un integrante (P-08), cambiar titular, quitar integrante y asociar un socio a este grupo, que abre P-12 con
  * el grupo preseleccionado como destino).
  *
  * <p>Presentador del patrón MVP (Vista Pasiva): no usa tipos de Vaadin; llama a las fachadas dentro de
@@ -80,6 +80,17 @@ public class PresentadorGrupoFamiliar extends PresentadorBase<PantallaGrupoFamil
         this.idGrupo = idGrupo;
         consultar(() -> FichaGrupo.desde(servicioGruposFamiliares.consultarGrupo(idGrupo)))
                 .ifPresent(pantalla::mostrarGrupo);
+    }
+
+    /**
+     * Abre la ficha (P-08) del integrante elegido: {@code navegarA("socios/ficha/" + idSocio)} (CU-10 pasos 7 y 8,
+     * CU-04).
+     *
+     * <p>Casos de uso: CU-04, CU-10
+     * @param idSocio integrante elegido
+     */
+    public void alVerFicha(Long idSocio) {
+        pantalla.navegarA("socios/ficha/" + idSocio);
     }
 
     /**

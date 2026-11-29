@@ -19,7 +19,8 @@ import org.springframework.web.client.RestClientException;
 
 /**
  * Adapta la API REST de Mercado Pago (Checkout Pro) al puerto {@code PasarelaPago}: crea la preferencia ({@code
- * POST /checkout/preferences}), consulta el pago del lado del servidor ({@code GET /v1/payments/{id}}) y valida
+ * POST /checkout/preferences}), consulta el pago del lado del servidor ({@code GET /v1/payments/{id}}, o {@code GET
+ * /v1/payments/search} por referencia externa para la tarea de vencimiento) y valida
  * las credenciales ({@code GET /users/me}). Usa el token {@code club.pasarela.mercadopago.access-token} (variable
  * de entorno {@code MP_ACCESS_TOKEN}); sin token queda deshabilitado: {@code validarConfiguracion} devuelve false
  * y la pasarela no puede habilitarse en modo MERCADO_PAGO. En la demostración académica no se usa.
@@ -127,20 +128,77 @@ public class MercadoPagoAdapter implements PasarelaPago {
         try {
             Map<String, Object> pago = cliente.get().uri("/v1/payments/{id}", idPagoPasarela)
                     .header("Authorization", "Bearer " + accessToken).retrieve().body(Map.class);
-            if (pago == null) {
-                return null;
-            }
-            String referencia = pago.get("external_reference") == null ? null : pago.get("external_reference").toString();
-            Object monto = pago.get("transaction_amount");
-            Dinero importe = monto == null ? null : Dinero.de(new BigDecimal(monto.toString()));
-            Object detalle = pago.get("status_detail");
-            return new ResultadoPasarela(idPagoPasarela, uuidOnull(referencia), traducirEstado(String.valueOf(pago.get("status"))),
-                    importe, detalle == null ? null : detalle.toString());
+            return pago == null ? null : resultadoDe(idPagoPasarela, pago);
         } catch (org.springframework.web.client.HttpClientErrorException.NotFound ex) {
             return null;
         } catch (RestClientException ex) {
             throw new IllegalStateException("No se pudo consultar el pago en Mercado Pago", ex);
         }
+    }
+
+    /**
+     * Busca del lado del servidor los pagos con la referencia externa ({@code GET
+     * /v1/payments/search?external_reference=…}, del más reciente al más antiguo) y traduce el elegido por
+     * {@link #elegirPago(List)}: el aprobado o, si no hay, el más reciente.
+     *
+     * <p>Agregado en la versión 7.0.
+     *
+     * <p>Casos de uso: CU-35; tareas programadas: vencimiento de pagos online pendientes
+     * @param referenciaExterna Referencia externa del pago del sistema.
+     * @return resultado, o null si Mercado Pago no tiene pagos con esa referencia
+     * @throws IllegalStateException si no hay credenciales o la API falla
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public ResultadoPasarela obtenerResultadoPorReferencia(UUID referenciaExterna) {
+        if (referenciaExterna == null) {
+            return null;
+        }
+        exigirCredenciales();
+        try {
+            Map<String, Object> respuesta = cliente.get()
+                    .uri("/v1/payments/search?external_reference={ref}&sort=date_created&criteria=desc",
+                            referenciaExterna.toString())
+                    .header("Authorization", "Bearer " + accessToken).retrieve().body(Map.class);
+            Object resultados = respuesta == null ? null : respuesta.get("results");
+            Map<String, Object> pago = resultados instanceof List<?> lista ? elegirPago((List<Map<String, Object>>) lista) : null;
+            return pago == null || pago.get("id") == null ? null : resultadoDe(pago.get("id").toString(), pago);
+        } catch (RestClientException ex) {
+            throw new IllegalStateException("No se pudo consultar el pago en Mercado Pago", ex);
+        }
+    }
+
+    /**
+     * Elige, entre los pagos de una referencia (del más reciente al más antiguo), el aprobado o, si no hay, el
+     * primero.
+     *
+     * <p>Agregado en la versión 7.0.
+     *
+     * <p>Casos de uso: CU-35; tareas programadas: vencimiento de pagos online pendientes
+     * @param pagos pagos que devolvió la búsqueda
+     * @return pago elegido, o null si la lista está vacía
+     */
+    static Map<String, Object> elegirPago(List<Map<String, Object>> pagos) {
+        return pagos.stream().filter(p -> "approved".equals(String.valueOf(p.get("status")))).findFirst()
+                .orElse(pagos.isEmpty() ? null : pagos.get(0));
+    }
+
+    /**
+     * Traduce un pago de Mercado Pago (referencia externa, monto, {@code status} y {@code status_detail}) al
+     * resultado del puerto.
+     *
+     * <p>Casos de uso: CU-35; tareas programadas: vencimiento de pagos online pendientes
+     * @param idPagoPasarela Identificador del pago en Mercado Pago.
+     * @param pago cuerpo del pago
+     * @return resultado
+     */
+    private static ResultadoPasarela resultadoDe(String idPagoPasarela, Map<String, Object> pago) {
+        String referencia = pago.get("external_reference") == null ? null : pago.get("external_reference").toString();
+        Object monto = pago.get("transaction_amount");
+        Dinero importe = monto == null ? null : Dinero.de(new BigDecimal(monto.toString()));
+        Object detalle = pago.get("status_detail");
+        return new ResultadoPasarela(idPagoPasarela, uuidOnull(referencia), traducirEstado(String.valueOf(pago.get("status"))),
+                importe, detalle == null ? null : detalle.toString());
     }
 
     /**
