@@ -1,6 +1,7 @@
 package ar.edu.ub.club.reservas.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -14,13 +15,19 @@ import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.accesos.dominio.EstadoCuenta;
 import ar.edu.ub.club.agenda.aplicacion.FiltroDisponibilidad;
 import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
+import ar.edu.ub.club.agenda.dominio.EstadoTurno;
 import ar.edu.ub.club.agenda.dominio.ReglaReserva;
+import ar.edu.ub.club.agenda.dominio.Turno;
+import ar.edu.ub.club.agenda.dominio.TurnoDisponible;
 import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.seguridad.ControlAcceso;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.recursos.aplicacion.ServicioRecursos;
 import ar.edu.ub.club.recursos.dominio.Cancha;
 import ar.edu.ub.club.recursos.dominio.Deporte;
+import ar.edu.ub.club.reservas.aplicacion.FiltroReservas;
+import ar.edu.ub.club.reservas.aplicacion.ServicioReservas;
+import ar.edu.ub.club.reservas.dominio.Reserva;
 import ar.edu.ub.club.socios.aplicacion.CriterioBusquedaSocio;
 import ar.edu.ub.club.socios.aplicacion.FichaSocio;
 import ar.edu.ub.club.socios.aplicacion.ServicioSocios;
@@ -49,6 +56,9 @@ class PresentadorDisponibilidadCanchasTest {
     /** Fachada de socios simulada. */
     private ServicioSocios socios;
 
+    /** Fachada de reservas simulada (ocupantes de los turnos para el administrador). */
+    private ServicioReservas reservas;
+
     /** Control de acceso simulado. */
     private ControlAcceso controlAcceso;
 
@@ -70,8 +80,9 @@ class PresentadorDisponibilidadCanchasTest {
         socios = mock(ServicioSocios.class);
         controlAcceso = mock(ControlAcceso.class);
         pantalla = mock(PantallaDisponibilidadCanchas.class);
-        presentador = new PresentadorDisponibilidadCanchas(recursos, agenda, socios, mock(UsuarioActual.class),
-                controlAcceso);
+        reservas = mock(ServicioReservas.class);
+        presentador = new PresentadorDisponibilidadCanchas(recursos, agenda, socios, reservas,
+                mock(UsuarioActual.class), controlAcceso);
         presentador.vincular(pantalla);
     }
 
@@ -233,5 +244,81 @@ class PresentadorDisponibilidadCanchasTest {
         presentador.alElegirTurno(turno);
 
         verify(pantalla).abrirConfirmacion(turno, 5L, "Pérez, Ana (30111222)");
+    }
+
+    /**
+     * Arma una consulta de disponibilidad con un turno OCUPADO (18 a 19) y uno LIBRE (19 a 20) de la cancha 10 y una
+     * reserva confirmada de Pérez, Ana en el turno ocupado.
+     *
+     * <p>Casos de uso: CU-26
+     * @param fecha fecha consultada
+     * @return filtro de la consulta
+     */
+    private FiltroDisponibilidad prepararTurnoOcupado(LocalDate fecha) {
+        Deporte tenis = deporte(2L, true);
+        Cancha c = cancha(10L, tenis);
+        Turno ocupado = new Turno(fecha, LocalTime.of(18, 0), LocalTime.of(19, 0));
+        Turno libre = new Turno(fecha, LocalTime.of(19, 0), LocalTime.of(20, 0));
+        FiltroDisponibilidad filtro = new FiltroDisponibilidad();
+        filtro.setFecha(fecha);
+        filtro.setIdDeporte(2L);
+        when(agenda.consultarDisponibilidad(filtro)).thenReturn(List.of(
+                new TurnoDisponible(c, ocupado, EstadoTurno.OCUPADO), new TurnoDisponible(c, libre, EstadoTurno.LIBRE)));
+        Socio socio = mock(Socio.class);
+        when(socio.getApellido()).thenReturn("Pérez");
+        when(socio.getNombre()).thenReturn("Ana");
+        Reserva r = mock(Reserva.class);
+        when(r.getCancha()).thenReturn(c);
+        when(r.getTurno()).thenReturn(ocupado);
+        when(r.getSocio()).thenReturn(socio);
+        when(reservas.consultarReservasClub(any())).thenReturn(List.of(r));
+        return filtro;
+    }
+
+    /**
+     * Al administrador la grilla le muestra en «Ocupado por» el socio de la reserva confirmada que ocupa el turno,
+     * con las reservas confirmadas de la fecha y el deporte consultados (CU-26 restricciones).
+     *
+     * <p>Casos de uso: CU-26, CU-28
+     */
+    @SuppressWarnings("unchecked")
+    @Test
+    void administradorVeQuienOcupaElTurno() {
+        LocalDate fecha = LocalDate.now().plusDays(1);
+        FiltroDisponibilidad filtro = prepararTurnoOcupado(fecha);
+        when(controlAcceso.tienePermiso(any(), any())).thenReturn(true);
+
+        presentador.alConsultar(filtro);
+
+        ArgumentCaptor<List<FilaTurno>> filas = ArgumentCaptor.forClass(List.class);
+        verify(pantalla).mostrarTurnos(filas.capture());
+        assertEquals("Pérez, Ana", filas.getValue().get(0).ocupadoPor());
+        assertNull(filas.getValue().get(1).ocupadoPor());
+        ArgumentCaptor<FiltroReservas> criterio = ArgumentCaptor.forClass(FiltroReservas.class);
+        verify(reservas).consultarReservasClub(criterio.capture());
+        assertEquals(fecha, criterio.getValue().getDesde());
+        assertEquals(fecha, criterio.getValue().getHasta());
+        assertEquals(2L, criterio.getValue().getIdDeporte());
+        assertEquals("CONFIRMADA", criterio.getValue().getEstado());
+    }
+
+    /**
+     * Al socio la grilla no le muestra quién ocupa el turno y no se consultan las reservas del club (RN-20).
+     *
+     * <p>Casos de uso: CU-26, CU-27
+     */
+    @SuppressWarnings("unchecked")
+    @Test
+    void socioNoVeQuienOcupaElTurno() {
+        FiltroDisponibilidad filtro = prepararTurnoOcupado(LocalDate.now().plusDays(1));
+        when(controlAcceso.tienePermiso(any(), any())).thenReturn(false);
+
+        presentador.alConsultar(filtro);
+
+        ArgumentCaptor<List<FilaTurno>> filas = ArgumentCaptor.forClass(List.class);
+        verify(pantalla).mostrarTurnos(filas.capture());
+        assertNull(filas.getValue().get(0).ocupadoPor());
+        assertEquals("OCUPADO", filas.getValue().get(0).estado());
+        verify(reservas, never()).consultarReservasClub(any());
     }
 }

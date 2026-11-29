@@ -20,11 +20,14 @@ public interface PantallaConfirmarReserva extends PantallaBase {
     void mostrarTurno(FilaTurno turno, String socio);
 
     /**
-     * Cierra el diálogo y avisa a la vista anfitriona ({@code DialogoResueltoEvento}).
+     * Cierra el diálogo y avisa a la vista anfitriona ({@code DialogoResueltoEvento}), que muestra la confirmación
+     * con los datos de la reserva (CU-27 paso 14, CU-28 paso 20).
      *
      * <p>Casos de uso: CU-27, CU-28
+     * @param confirmacion «Reserva confirmada para el dd/mm/aaaa de HH:MM a HH:MM en cancha» (CU-27) o «Reserva
+     *     registrada para Apellido, Nombre» (CU-28)
      */
-    void cerrarConExito();
+    void cerrarConExito(String confirmacion);
 
     /**
      * Habilita o deshabilita «Confirmar» (deshabilitado mientras se procesa, para no registrar dos reservas).

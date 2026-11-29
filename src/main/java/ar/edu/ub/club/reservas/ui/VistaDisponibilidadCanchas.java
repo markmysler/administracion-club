@@ -317,7 +317,9 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
     }
 
     /**
-     * Crea y abre el diálogo P-20; al resolverse muestra la confirmación y al cerrarse recarga la grilla.
+     * Crea y abre el diálogo P-20; al resolverse muestra la confirmación con los datos de la reserva que armó el
+     * presentador de P-20 ({@code DialogoConfirmarReserva.getConfirmacion()}, CU-27 paso 14, CU-28 paso 20) y al
+     * cerrarse recarga la grilla.
      *
      * <p>Casos de uso: CU-27, CU-28
      * @param turno turno elegido
@@ -327,7 +329,7 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
     @Override
     public void abrirConfirmacion(FilaTurno turno, Long idSocio, String socio) {
         DialogoConfirmarReserva dialogo = new DialogoConfirmarReserva(presentadorConfirmar, turno, idSocio, socio);
-        dialogo.addListener(DialogoResueltoEvento.class, e -> mostrarMensaje("La reserva quedó confirmada."));
+        dialogo.addListener(DialogoResueltoEvento.class, e -> mostrarMensaje(dialogo.getConfirmacion()));
         dialogo.alCerrar(() -> presentador.alConsultar(filtro()));
         dialogo.abrir();
     }

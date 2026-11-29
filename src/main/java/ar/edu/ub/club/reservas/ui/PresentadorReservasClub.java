@@ -7,11 +7,13 @@ import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
 import ar.edu.ub.club.notificaciones.aplicacion.ServicioNotificaciones;
 import ar.edu.ub.club.recursos.aplicacion.ServicioRecursos;
+import ar.edu.ub.club.recursos.dominio.Cancha;
 import ar.edu.ub.club.reservas.aplicacion.FiltroReservas;
 import ar.edu.ub.club.reservas.aplicacion.ServicioReservas;
 import ar.edu.ub.club.reservas.dominio.Reserva;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
+import java.util.List;
 
 /**
  * Presentador de la pantalla P-22 (MVP, Vista Pasiva): reservas del club con filtros, acceso a modificar y
@@ -23,7 +25,7 @@ import com.vaadin.flow.spring.annotation.UIScope;
 @UIScope
 public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClub> {
 
-    /** Fachada de recursos (filtro de deporte). */
+    /** Fachada de recursos (filtros de deporte y cancha). */
     private final ServicioRecursos servicioRecursos;
 
     /** Fachada de reservas. */
@@ -65,17 +67,18 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
     }
 
     /**
-     * {@code ServicioRecursos.listarDeportes()} (filtros, primera vez) y {@code
-     * ServicioReservas.consultarReservasClub(filtro): List<Reserva>} → {@code FilaReserva}; sin coincidencias lo
-     * informa (CU-31 FA2).
+     * {@code ServicioRecursos.listarDeportes()} y {@code listarCanchas(null)} (filtros de deporte y cancha, primera
+     * vez) y {@code ServicioReservas.consultarReservasClub(filtro): List<Reserva>} → {@code FilaReserva}; sin
+     * coincidencias lo informa (CU-31 FA2).
      *
      * <p>Casos de uso: CU-31, CU-33
-     * @param filtro rango, deporte, socio y estado
+     * @param filtro rango, deporte, cancha, socio y estado
      */
     public void cargar(FiltroReservas filtro) {
         if (ultimoFiltro == null) {
             consultar(servicioRecursos::listarDeportes).ifPresent(deportes -> pantalla.mostrarFiltros(
                     deportes.stream().map(d -> new OpcionSeleccion(d.getId(), d.getNombre())).toList()));
+            alCambiarDeporte(null);
         }
         ultimoFiltro = filtro == null ? new FiltroReservas() : filtro;
         consultar(() -> servicioReservas.consultarReservasClub(ultimoFiltro)).ifPresent(reservas -> {
@@ -84,6 +87,30 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
                 pantalla.mostrarMensaje("No hay reservas que coincidan con el filtro.");
             }
         });
+    }
+
+    /**
+     * {@code ServicioRecursos.listarCanchas(idDeporte)} → {@code pantalla.mostrarCanchas(opciones)}: las canchas del
+     * deporte elegido o, sin deporte, todas las canchas (filtro «Cancha» de CU-31 paso 3).
+     *
+     * <p>Casos de uso: CU-31
+     * @param idDeporte deporte elegido ({@code null}: todos)
+     */
+    public void alCambiarDeporte(Long idDeporte) {
+        consultar(() -> servicioRecursos.listarCanchas(idDeporte)).ifPresent(canchas -> pantalla.mostrarCanchas(
+                opcionesCancha(canchas)));
+    }
+
+    /**
+     * Convierte las canchas en opciones del filtro.
+     *
+     * <p>Casos de uso: CU-31
+     * @param canchas canchas de recursos ({@code null}: ninguna)
+     * @return opciones de selección
+     */
+    private static List<OpcionSeleccion> opcionesCancha(List<Cancha> canchas) {
+        return canchas == null ? List.of()
+                : canchas.stream().map(c -> new OpcionSeleccion(c.getId(), c.getNombre())).toList();
     }
 
     /**
@@ -104,21 +131,23 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
 
     /**
      * {@code ServicioReservas.cancelarReservaAdministrativa(usuarioActual.obtenerAdministrador(), idReserva,
-     * motivo)}; si termina bien muestra «La reserva fue cancelada.», recarga la grilla y vuelve a mostrar el detalle (con
+     * version, motivo)}, con la versión de la reserva que el administrador vio (control optimista); si termina bien muestra «La reserva fue cancelada.», recarga la grilla y vuelve a mostrar el detalle (con
      * quién canceló y el motivo, pasos 6 a 8); {@code alConflicto} → aviso de reserva cambiada, recarga y vuelve a
-     * mostrar el detalle con su estado actual (flujo Reserva modificada por otro usuario). El largo del motivo (3 a
-     * 200 caracteres) lo valida la fachada.
+     * mostrar el detalle con su estado actual (flujo Reserva modificada por otro usuario: la fachada lanza {@code
+     * ConcurrenciaException} si la versión cambió, CU-33 FA4). El largo del motivo (3 a 200 caracteres) lo valida
+     * la fachada.
      *
      * <p>Casos de uso: CU-33
      * @param idReserva reserva a cancelar
+     * @param version versión de la reserva mostrada
      * @param motivo motivo obligatorio
      */
-    public void alCancelar(Long idReserva, String motivo) {
+    public void alCancelar(Long idReserva, Integer version, String motivo) {
         idReservaEnCurso = idReserva;
         boolean cancelada;
         try {
             cancelada = ejecutar(() -> servicioReservas.cancelarReservaAdministrativa(
-                    usuarioActual.obtenerAdministrador(), idReserva, motivo));
+                    usuarioActual.obtenerAdministrador(), idReserva, version, motivo));
         } finally {
             idReservaEnCurso = null;
         }

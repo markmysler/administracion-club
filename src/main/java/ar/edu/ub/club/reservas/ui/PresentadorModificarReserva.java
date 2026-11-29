@@ -10,6 +10,7 @@ import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
 import ar.edu.ub.club.recursos.aplicacion.ServicioRecursos;
 import ar.edu.ub.club.recursos.dominio.Cancha;
+import ar.edu.ub.club.reservas.aplicacion.FiltroReservas;
 import ar.edu.ub.club.reservas.aplicacion.ServicioReservas;
 import ar.edu.ub.club.reservas.dominio.Reserva;
 import ar.edu.ub.club.reservas.dominio.ValidadorTurnoLibre;
@@ -95,8 +96,10 @@ public class PresentadorModificarReserva extends PresentadorBase<PantallaModific
     }
 
     /**
-     * {@code ServicioAgenda.consultarDisponibilidad(filtro)} → {@code FilaTurno.desde(t, true)}; guarda el filtro
-     * para volver a consultarlo después de un rechazo por turno ocupado.
+     * {@code ServicioAgenda.consultarDisponibilidad(filtro)} → {@code FilaTurno.conOcupantes(turnos, reservas)},
+     * con las reservas confirmadas de la fecha y la cancha del filtro ({@code
+     * ServicioReservas.consultarReservasClub}), para mostrar quién ocupa cada turno; guarda el filtro para volver a
+     * consultarlo después de un rechazo por turno ocupado.
      *
      * <p>Casos de uso: CU-32
      * @param filtro fecha, deporte y cancha
@@ -108,7 +111,26 @@ public class PresentadorModificarReserva extends PresentadorBase<PantallaModific
         }
         ultimoFiltroTurnos = filtro;
         consultar(() -> servicioAgenda.consultarDisponibilidad(filtro))
-                .ifPresent(turnos -> pantalla.mostrarTurnos(turnos.stream().map(t -> FilaTurno.desde(t, true)).toList()));
+                .ifPresent(turnos -> pantalla.mostrarTurnos(FilaTurno.conOcupantes(turnos, reservasDelDia(filtro))));
+    }
+
+    /**
+     * Reservas confirmadas de la fecha, el deporte y la cancha del filtro ({@code
+     * ServicioReservas.consultarReservasClub}), con las que se completa «Ocupado por»; si la consulta falla,
+     * {@code consultar} muestra el error y la grilla queda sin ocupantes.
+     *
+     * <p>Casos de uso: CU-32
+     * @param filtro filtro de disponibilidad consultado
+     * @return reservas confirmadas (vacía si la consulta falló)
+     */
+    private List<Reserva> reservasDelDia(FiltroDisponibilidad filtro) {
+        FiltroReservas criterio = new FiltroReservas();
+        criterio.setDesde(filtro.getFecha());
+        criterio.setHasta(filtro.getFecha());
+        criterio.setIdDeporte(filtro.getIdDeporte());
+        criterio.setIdCancha(filtro.getIdCancha());
+        criterio.setEstado("CONFIRMADA");
+        return consultar(() -> servicioReservas.consultarReservasClub(criterio)).orElse(List.of());
     }
 
     /**

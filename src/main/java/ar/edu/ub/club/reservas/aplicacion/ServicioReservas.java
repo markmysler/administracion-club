@@ -198,9 +198,11 @@ public class ServicioReservas {
     }
 
     /**
-     * Verifica {@code perteneceA(socio)} (RN-20) y {@code esVigente(ahora)}; {@code regla.admiteCancelacion(turno,
-     * ahora)} (RN-14); {@code cancelar(motivo, socio, ahora)} delega en el estado; publica {@code
-     * ReservaCanceladaEvento} (sec_cu30_p2). Una reserva inexistente o ajena produce {@code
+     * Verifica {@code perteneceA(socio)} (RN-20); verifica que la {@code version} recibida (la que el socio vio en
+     * P-21) coincida con la de la reserva (si no, {@code ConcurrenciaException}, CU-30 FA5; además {@code
+     * BrokerReserva} actualiza con {@code WHERE version = ?}); {@code esVigente(ahora)}; {@code
+     * regla.admiteCancelacion(turno, ahora)} (RN-14); {@code cancelar(motivo, socio, ahora)} delega en el estado;
+     * publica {@code ReservaCanceladaEvento} (sec_cu30_p2). Una reserva inexistente o ajena produce {@code
      * AccesoDenegadoException}, para no revelar si existe.
      *
      * <p>Permiso: {@code GESTIONAR_RESERVAS_PROPIAS}.
@@ -208,10 +210,12 @@ public class ServicioReservas {
      * <p>Casos de uso: CU-30
      * @param socio Socio de la sesión.
      * @param idReserva Reserva.
+     * @param version Versión leída por P-21 (control optimista).
      * @throws AccesoDenegadoException si la reserva no existe o es de otro socio
+     * @throws ConcurrenciaException si la reserva cambió desde que se leyó
      * @throws ErrorNegocio si no está vigente o venció el plazo de cancelación
      */
-    public void cancelarReservaPropia(Socio socio, Long idReserva) {
+    public void cancelarReservaPropia(Socio socio, Long idReserva, Integer version) {
         controlAcceso.verificar(socio, Permiso.GESTIONAR_RESERVAS_PROPIAS);
         LocalDateTime ahora = reloj.ahora();
         Reserva r;
@@ -223,6 +227,7 @@ public class ServicioReservas {
         if (!r.perteneceA(socio)) {
             throw new AccesoDenegadoException();
         }
+        verificarVersion(r, version);
         if (!r.esVigente(ahora)) {
             throw new ErrorNegocio("La reserva ya no está vigente y no puede cancelarse.");
         }
@@ -284,9 +289,7 @@ public class ServicioReservas {
         controlAcceso.verificar(admin, Permiso.GESTIONAR_RESERVAS_CLUB);
         LocalDateTime ahora = reloj.ahora();
         Reserva r = buscarReserva(idReserva);
-        if (!Objects.equals(r.getVersion(), version)) {
-            throw new ConcurrenciaException("Reserva", idReserva);
-        }
+        verificarVersion(r, version);
         if (!r.esVigente(ahora)) {
             throw new ErrorNegocio("La reserva no puede modificarse: ya no está vigente.");
         }
@@ -310,7 +313,9 @@ public class ServicioReservas {
 
     /**
      * Exige motivo de 3 a 200 caracteres (sin contar los espacios de los extremos); no está limitada por la
-     * anticipación mínima de cancelación (RN-14). Verifica que la reserva siga vigente, {@code cancelar(motivo,
+     * anticipación mínima de cancelación (RN-14). Verifica que la {@code version} recibida (la que el administrador
+     * vio en P-22) coincida con la de la reserva (si no, {@code ConcurrenciaException}, CU-33 FA4; además {@code
+     * BrokerReserva} actualiza con {@code WHERE version = ?}), que la reserva siga vigente, {@code cancelar(motivo,
      * admin, ahora)} y publica {@code ReservaCanceladaEvento} (sec_cu33_p2).
      *
      * <p>Permiso: {@code GESTIONAR_RESERVAS_CLUB}.
@@ -318,11 +323,13 @@ public class ServicioReservas {
      * <p>Casos de uso: CU-33
      * @param admin Cuenta del administrador.
      * @param idReserva Reserva.
+     * @param version Versión leída por P-22 (control optimista).
      * @param motivo Motivo obligatorio (3 a 200 caracteres).
+     * @throws ConcurrenciaException si la reserva cambió desde que se leyó
      * @throws ErrorNegocio si falta el motivo, su largo está fuera de 3 a 200 caracteres o la reserva no está
      *     vigente
      */
-    public void cancelarReservaAdministrativa(Administrador admin, Long idReserva, String motivo) {
+    public void cancelarReservaAdministrativa(Administrador admin, Long idReserva, Integer version, String motivo) {
         controlAcceso.verificar(admin, Permiso.GESTIONAR_RESERVAS_CLUB);
         if (motivo == null || motivo.isBlank()) {
             throw new ErrorNegocio("motivo", "Indique el motivo de la cancelación.");
@@ -334,6 +341,7 @@ public class ServicioReservas {
         }
         LocalDateTime ahora = reloj.ahora();
         Reserva r = buscarReserva(idReserva);
+        verificarVersion(r, version);
         if (!r.esVigente(ahora)) {
             throw new ErrorNegocio("La reserva ya no está vigente y no puede cancelarse.");
         }
@@ -423,6 +431,22 @@ public class ServicioReservas {
      */
     private Cancha buscarCancha(Long idCancha) {
         return fachadaPersistencia.get(idCancha, Cancha.class);
+    }
+
+    /**
+     * Control optimista: compara la {@code version} que la pantalla leyó con la actual de la reserva; si difieren
+     * lanza {@code ConcurrenciaException}, que el presentador atiende en {@code alConflicto} (recarga y muestra los
+     * datos actuales).
+     *
+     * <p>Casos de uso: CU-30, CU-32, CU-33
+     * @param reserva reserva leída en esta transacción
+     * @param version versión que vio el usuario
+     * @throws ConcurrenciaException si la reserva cambió desde que se leyó
+     */
+    private void verificarVersion(Reserva reserva, Integer version) {
+        if (!Objects.equals(reserva.getVersion(), version)) {
+            throw new ConcurrenciaException("Reserva", reserva.getId());
+        }
     }
 
     /**

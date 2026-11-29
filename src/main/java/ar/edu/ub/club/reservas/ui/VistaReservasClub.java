@@ -28,9 +28,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Vista de la pantalla P-22 (MVP, Vista Pasiva): reservas del club con filtros (fechas, deporte, socio y estado),
- * detalle con notificaciones, acceso a modificar (P-23) y cancelación administrativa con motivo obligatorio
- * ({@code DialogoConfirmacion.pedirMotivo(true)}). No tiene lógica: cada oyente llama a un método del presentador.
+ * Vista de la pantalla P-22 (MVP, Vista Pasiva): reservas del club con filtros (fechas, deporte, cancha, socio y
+ * estado), detalle con notificaciones, acceso a modificar (P-23) y cancelación administrativa con los datos de la
+ * reserva y motivo obligatorio ({@code DialogoConfirmacion.pedirMotivo(true)}). No tiene lógica: cada oyente llama a un método del presentador.
  *
  * <p>Ruta: {@code reservas-club}. Permiso: {@code GESTIONAR_RESERVAS_CLUB}.
  *
@@ -48,6 +48,9 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
 
     /** Filtro de deporte. */
     private final ComboBox<OpcionSeleccion> deporte = new ComboBox<>("Deporte");
+
+    /** Filtro de cancha (vacío: todas). */
+    private final ComboBox<OpcionSeleccion> cancha = new ComboBox<>("Cancha");
 
     /** Filtro de socio (DNI o apellido). */
     private final TextField socio = new TextField("Socio");
@@ -72,11 +75,15 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
         presentador.vincular(this);
         deporte.setItemLabelGenerator(OpcionSeleccion::texto);
         deporte.setClearButtonVisible(true);
+        deporte.addValueChangeListener(e -> presentador.alCambiarDeporte(e.getValue() == null ? null : e.getValue().id()));
+        cancha.setItemLabelGenerator(OpcionSeleccion::texto);
+        cancha.setClearButtonVisible(true);
+        cancha.setPlaceholder("Todas");
         estado.setItems("CONFIRMADA", "CANCELADA", "FINALIZADA");
         estado.setClearButtonVisible(true);
         Button buscar = new Button("Buscar", e -> buscar());
         buscar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        HorizontalLayout filtros = new HorizontalLayout(fechas, deporte, socio, estado, buscar);
+        HorizontalLayout filtros = new HorizontalLayout(fechas, deporte, cancha, socio, estado, buscar);
         filtros.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.BASELINE);
         filtros.setWrap(true);
         reservas.agregarColumna("Socio", FilaReserva::socio);
@@ -87,7 +94,7 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
         reservas.agregarColumna("Estado", FilaReserva::estado);
         reservas.agregarColumnaAccion("Detalle", f -> presentador.alSeleccionar(f.id()));
         reservas.agregarColumnaAccion("Modificar", f -> presentador.alModificar(f.id()), this::confirmada);
-        reservas.agregarColumnaAccion("Cancelar", f -> pedirMotivoCancelacion(f.id()), this::confirmada);
+        reservas.agregarColumnaAccion("Cancelar", this::pedirMotivoCancelacion, this::confirmada);
         detalle.setPadding(false);
         getContent().add(new H2("Reservas del club"), filtros, reservas, detalle);
     }
@@ -129,6 +136,18 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
     @Override
     public void mostrarFiltros(List<OpcionSeleccion> deportes) {
         deporte.setItems(deportes);
+    }
+
+    /**
+     * Reemplaza las opciones del filtro «Cancha» y lo deja en «Todas».
+     *
+     * <p>Casos de uso: CU-31
+     * @param canchas canchas del deporte elegido o todas
+     */
+    @Override
+    public void mostrarCanchas(List<OpcionSeleccion> canchas) {
+        cancha.clear();
+        cancha.setItems(canchas);
     }
 
     /**
@@ -175,25 +194,29 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
         }
         if ("CONFIRMADA".equals(d.estado())) {
             Button modificar = new Button("Modificar", e -> presentador.alModificar(d.id()));
-            Button cancelar = new Button("Cancelar", e -> pedirMotivoCancelacion(d.id()));
+            Button cancelar = new Button("Cancelar", e -> pedirMotivoCancelacion(d.aFila()));
             cancelar.addThemeVariants(ButtonVariant.LUMO_ERROR);
             detalle.add(new HorizontalLayout(modificar, cancelar));
         }
     }
 
     /**
-     * Abre {@code DialogoConfirmacion} con motivo obligatorio; al confirmar llama a {@code
-     * presentador.alCancelar(idReserva, motivo)} (sec_cu33_p1).
+     * Abre {@code DialogoConfirmacion} con la indicación, los datos de la reserva («Reserva: socio · cancha · fecha
+     * · horario», CU-33 paso 3) y el motivo obligatorio; al confirmar llama a {@code
+     * presentador.alCancelar(id, version, motivo)} con la versión de la reserva mostrada (sec_cu33_p1).
      *
      * <p>Casos de uso: CU-33
-     * @param idReserva reserva a cancelar
+     * @param r reserva a cancelar
      */
     @Override
-    public void pedirMotivoCancelacion(Long idReserva) {
+    public void pedirMotivoCancelacion(FilaReserva r) {
         DialogoConfirmacion dialogo = new DialogoConfirmacion("Cancelar reserva",
                 "Indique el motivo de la cancelación; se notificará al socio.");
+        dialogo.mostrarAdvertencias(List.of("Reserva: " + r.socio() + " · " + r.cancha() + " · "
+                + FormatoUI.fecha(r.fecha()) + " · " + FormatoUI.hora(r.horaInicio()) + " a "
+                + FormatoUI.hora(r.horaFin())));
         dialogo.pedirMotivo(true);
-        dialogo.alConfirmar(motivo -> presentador.alCancelar(idReserva, motivo));
+        dialogo.alConfirmar(motivo -> presentador.alCancelar(r.id(), r.version(), motivo));
         dialogo.abrir();
     }
 
@@ -220,6 +243,7 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
             filtro.setDesde(rango.desde());
             filtro.setHasta(rango.hasta());
             filtro.setIdDeporte(deporte.getValue() == null ? null : deporte.getValue().id());
+            filtro.setIdCancha(cancha.getValue() == null ? null : cancha.getValue().id());
             filtro.setTextoSocio(socio.getValue());
             filtro.setEstado(estado.getValue());
             presentador.cargar(filtro);

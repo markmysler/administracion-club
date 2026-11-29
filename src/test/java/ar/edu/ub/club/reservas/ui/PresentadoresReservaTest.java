@@ -17,15 +17,20 @@ import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
 import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.excepciones.ConcurrenciaException;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
+import ar.edu.ub.club.compartido.ui.FormatoUI;
+import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.notificaciones.aplicacion.ServicioNotificaciones;
 import ar.edu.ub.club.recursos.aplicacion.ServicioRecursos;
+import ar.edu.ub.club.recursos.dominio.Cancha;
 import ar.edu.ub.club.reservas.aplicacion.FiltroReservas;
 import ar.edu.ub.club.reservas.aplicacion.ServicioReservas;
 import ar.edu.ub.club.reservas.dominio.Reserva;
 import ar.edu.ub.club.reservas.dominio.ValidadorTurnoLibre;
 import ar.edu.ub.club.socios.aplicacion.SocioActual;
+import ar.edu.ub.club.socios.dominio.Socio;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -108,7 +113,32 @@ class PresentadoresReservaTest {
         verify(pantalla).mostrarTurno(turno, null);
         verify(pantalla).habilitarConfirmacion(false);
         verify(pantalla, times(0)).habilitarConfirmacion(true);
-        verify(pantalla).cerrarConExito();
+        verify(pantalla).cerrarConExito("Reserva confirmada para el " + FormatoUI.fecha(turno.fecha())
+                + " de 18:00 a 19:00 en Cancha 10");
+    }
+
+    /**
+     * P-20 en una reserva manual confirma con el apellido y el nombre del socio de la reserva registrada.
+     *
+     * <p>Casos de uso: CU-28
+     */
+    @Test
+    void confirmarReservaManualMuestraSocio() {
+        PantallaConfirmarReserva pantalla = mock(PantallaConfirmarReserva.class);
+        PresentadorConfirmarReserva presentador = new PresentadorConfirmarReserva(reservas, mock(SocioActual.class),
+                mock(UsuarioActual.class));
+        presentador.vincular(pantalla);
+        Socio socio = mock(Socio.class);
+        when(socio.getApellido()).thenReturn("Ruiz");
+        when(socio.getNombre()).thenReturn("Pedro");
+        Reserva registrada = mock(Reserva.class);
+        when(registrada.getSocio()).thenReturn(socio);
+        when(reservas.registrarReservaManual(any(), eq(5L), eq(10L), any())).thenReturn(registrada);
+
+        presentador.alAbrir(turno, 5L, "Ruiz, Pedro (30111222)");
+        presentador.alConfirmar();
+
+        verify(pantalla).cerrarConExito("Reserva registrada para Ruiz, Pedro");
     }
 
     /**
@@ -145,9 +175,9 @@ class PresentadoresReservaTest {
                 mock(SocioActual.class), mock(UsuarioActual.class));
         presentador.vincular(pantalla);
 
-        presentador.alCancelar(8L);
-        doThrow(new ConcurrenciaException("Reserva", 9L)).when(reservas).cancelarReservaPropia(any(), eq(9L));
-        presentador.alCancelar(9L);
+        presentador.alCancelar(8L, 1);
+        doThrow(new ConcurrenciaException("Reserva", 9L)).when(reservas).cancelarReservaPropia(any(), eq(9L), any());
+        presentador.alCancelar(9L, 1);
 
         verify(reservas).consultarReserva(8L);
         verify(reservas).consultarReserva(9L);
@@ -166,14 +196,63 @@ class PresentadoresReservaTest {
                 notificaciones, agenda, mock(UsuarioActual.class));
         presentador.vincular(pantalla);
 
-        presentador.alCancelar(8L, "Lluvia intensa");
+        presentador.alCancelar(8L, 1, "Lluvia intensa");
         doThrow(new ConcurrenciaException("Reserva", 9L)).when(reservas)
-                .cancelarReservaAdministrativa(any(), eq(9L), any());
-        presentador.alCancelar(9L, "Lluvia intensa");
+                .cancelarReservaAdministrativa(any(), eq(9L), any(), any());
+        presentador.alCancelar(9L, 1, "Lluvia intensa");
 
         verify(reservas).consultarReserva(8L);
         verify(reservas).consultarReserva(9L);
         verify(pantalla, times(2)).mostrarDetalle(any());
+    }
+
+    /**
+     * P-21 y P-22 envían a la fachada la versión de la reserva que vio el usuario (control optimista).
+     *
+     * <p>Casos de uso: CU-30, CU-33
+     */
+    @Test
+    void cancelacionesEnvianLaVersionMostrada() {
+        PresentadorMisReservas misReservas = new PresentadorMisReservas(reservas, notificaciones, agenda,
+                mock(SocioActual.class), mock(UsuarioActual.class));
+        misReservas.vincular(mock(PantallaMisReservas.class));
+        PresentadorReservasClub club = new PresentadorReservasClub(mock(ServicioRecursos.class), reservas,
+                notificaciones, agenda, mock(UsuarioActual.class));
+        club.vincular(mock(PantallaReservasClub.class));
+
+        misReservas.alCancelar(8L, 3);
+        club.alCancelar(9L, 5, "Lluvia intensa");
+
+        verify(reservas).cancelarReservaPropia(any(), eq(8L), eq(3));
+        verify(reservas).cancelarReservaAdministrativa(any(), eq(9L), eq(5), eq("Lluvia intensa"));
+    }
+
+    /**
+     * P-22 carga el filtro «Cancha» con todas las canchas y, al elegir un deporte, con las de ese deporte.
+     *
+     * <p>Casos de uso: CU-31
+     */
+    @Test
+    void reservasClubFiltroDeCanchaSegunDeporte() {
+        PantallaReservasClub pantalla = mock(PantallaReservasClub.class);
+        ServicioRecursos recursos = mock(ServicioRecursos.class);
+        Cancha uno = mock(Cancha.class);
+        when(uno.getId()).thenReturn(1L);
+        when(uno.getNombre()).thenReturn("Pádel 1");
+        Cancha dos = mock(Cancha.class);
+        when(dos.getId()).thenReturn(2L);
+        when(dos.getNombre()).thenReturn("Tenis 1");
+        when(recursos.listarCanchas(null)).thenReturn(List.of(uno, dos));
+        when(recursos.listarCanchas(7L)).thenReturn(List.of(uno));
+        PresentadorReservasClub presentador = new PresentadorReservasClub(recursos, reservas, notificaciones, agenda,
+                mock(UsuarioActual.class));
+        presentador.vincular(pantalla);
+
+        presentador.cargar(new FiltroReservas());
+        presentador.alCambiarDeporte(7L);
+
+        verify(pantalla).mostrarCanchas(List.of(new OpcionSeleccion(1L, "Pádel 1"), new OpcionSeleccion(2L, "Tenis 1")));
+        verify(pantalla).mostrarCanchas(List.of(new OpcionSeleccion(1L, "Pádel 1")));
     }
 
     /**

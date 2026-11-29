@@ -9,7 +9,7 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
 /**
  * Vista de la pantalla P-20 (MVP, Vista Pasiva): diálogo de P-19 que muestra cancha, fecha y horario elegidos y
- * confirma la reserva. No tiene lógica: «Confirmar» llama a {@code presentador.alConfirmar()}; al abrir llama a
+ * que la reserva no tiene costo (RN-10), y confirma la reserva. No tiene lógica: «Confirmar» llama a {@code presentador.alConfirmar()}; al abrir llama a
  * {@code presentador.alAbrir(turno, idSocio)}. No verifica permiso propio: lo abre la vista protegida P-19 y la
  * fachada verifica la operación.
  *
@@ -35,6 +35,12 @@ public class DialogoConfirmarReserva extends DialogoBase implements PantallaConf
     /** Texto con el socio de la reserva manual. */
     private final Paragraph datosSocio = new Paragraph();
 
+    /** Indicación constante de que la reserva no tiene costo (RN-10; CU-27 paso 2, CU-28 paso 8). */
+    private final Paragraph costo = new Paragraph("Costo: Sin costo");
+
+    /** Confirmación con los datos de la reserva registrada, que la vista anfitriona anuncia ({@code null} hasta el éxito). */
+    private String confirmacion;
+
     /** Botón «Confirmar» (se deshabilita mientras se procesa la reserva). */
     private final Button confirmar = new Button("Confirmar");
 
@@ -57,7 +63,7 @@ public class DialogoConfirmarReserva extends DialogoBase implements PantallaConf
         presentador.vincular(this);
         getContent().setHeaderTitle("Confirmar reserva");
         datosSocio.setVisible(false);
-        getContent().add(new VerticalLayout(datosTurno, datosSocio));
+        getContent().add(new VerticalLayout(datosSocio, datosTurno, costo));
         confirmar.setDisableOnClick(true);
         confirmar.addClickListener(e -> presentador.alConfirmar());
         confirmar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
@@ -129,12 +135,26 @@ public class DialogoConfirmarReserva extends DialogoBase implements PantallaConf
     }
 
     /**
-     * Cierra el diálogo y dispara {@code DialogoResueltoEvento} para la vista anfitriona.
+     * Guarda la confirmación con los datos de la reserva, cierra el diálogo y dispara {@code DialogoResueltoEvento}
+     * para que la vista anfitriona la anuncie (CU-27 paso 14, CU-28 paso 20).
      *
      * <p>Casos de uso: CU-27, CU-28
+     * @param confirmacion texto de la confirmación que armó el presentador
      */
     @Override
-    public void cerrarConExito() {
+    public void cerrarConExito(String confirmacion) {
+        this.confirmacion = confirmacion;
         notificarResuelto();
+    }
+
+    /**
+     * Devuelve la confirmación de la reserva registrada, que la vista anfitriona muestra al recibir {@code
+     * DialogoResueltoEvento}.
+     *
+     * <p>Casos de uso: CU-27, CU-28
+     * @return texto de la confirmación o {@code null} si la reserva no se registró
+     */
+    public String getConfirmacion() {
+        return confirmacion;
     }
 }
