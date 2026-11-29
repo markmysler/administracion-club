@@ -59,4 +59,29 @@ public record FilaCuenta(Long id, String username, String nombreCompleto, String
     static String textoEstado(EstadoCuenta estado) {
         return estado == EstadoCuenta.ACTIVA ? "Activa" : "Inactiva";
     }
+
+    /**
+     * Indica si la cuenta está activa: solo entonces P-13 ofrece «Modificar acceso»; en las inactivas ofrece «Ver»
+     * (07A, CU-15 flujo Cuenta inactiva).
+     *
+     * <p>Agregado en la versión 7.0.
+     *
+     * <p>Casos de uso: CU-15, CU-17
+     * @return true si el estado es «Activa»
+     */
+    public boolean activa() {
+        return "Activa".equals(estado);
+    }
+
+    /**
+     * Indica si es una cuenta de administrador activa: solo en ellas P-13 ofrece «Desactivar» (07A, CU-17).
+     *
+     * <p>Agregado en la versión 7.0.
+     *
+     * <p>Casos de uso: CU-17
+     * @return true si es de tipo Administrador y está activa
+     */
+    public boolean esAdministradorActivo() {
+        return "Administrador".equals(tipoCuenta) && activa();
+    }
 }

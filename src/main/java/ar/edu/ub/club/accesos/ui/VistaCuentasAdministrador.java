@@ -55,20 +55,27 @@ public class VistaCuentasAdministrador extends VistaProtegida implements Pantall
         tabla.agregarColumna("Tipo de cuenta", FilaCuenta::tipoCuenta);
         tabla.agregarColumna("Estado", FilaCuenta::estado);
         tabla.agregarColumna("Bloqueada", f -> f.bloqueada() ? "Sí" : "No");
-        tabla.agregarColumnaAccion("Modificar acceso", f -> presentador.alModificarAcceso(f.id()));
-        tabla.agregarColumnaAccion("Desactivar", this::confirmarDesactivacion);
+        tabla.agregarColumnaAccion("Modificar acceso", f -> presentador.alModificarAcceso(f.id()), FilaCuenta::activa);
+        tabla.agregarColumnaAccion("Ver", f -> presentador.alModificarAcceso(f.id()), f -> !f.activa());
+        tabla.agregarColumnaAccion("Desactivar", presentador::alElegirDesactivar, FilaCuenta::esAdministradorActivo);
         getContent().add(new HorizontalLayout(busqueda, buscar, administradores, nueva), tabla);
     }
 
     /**
-     * Pide confirmación antes de desactivar (CU-17 paso 5); al confirmar llama al presentador.
+     * Pide confirmación antes de desactivar (CU-17 paso 5); si es la propia cuenta agrega la advertencia de cierre
+     * de sesión (cambio 7.0); al confirmar llama al presentador.
      *
      * <p>Casos de uso: CU-17
      * @param fila cuenta elegida
+     * @param propia true si es la cuenta de la sesión
      */
-    private void confirmarDesactivacion(FilaCuenta fila) {
+    @Override
+    public void pedirConfirmacionDesactivacion(FilaCuenta fila, boolean propia) {
         DialogoConfirmacion dialogo = new DialogoConfirmacion("Desactivar cuenta",
                 "¿Desactivar la cuenta " + fila.username() + "? La cuenta no podrá volver a iniciar sesión.");
+        if (propia) {
+            dialogo.mostrarAdvertencias(List.of("Está por desactivar su propia cuenta: se cerrará su sesión"));
+        }
         dialogo.alConfirmar(motivo -> presentador.alDesactivar(fila.id()));
         dialogo.abrir();
     }

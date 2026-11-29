@@ -5,9 +5,12 @@ import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.login.LoginForm;
 import com.vaadin.flow.component.login.LoginI18n;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
+import java.util.List;
 
 /**
  * Vista de la pantalla P-01: Formulario de usuario y contraseña, casilla «Mantener la sesión iniciada» y enlace
@@ -17,12 +20,15 @@ import com.vaadin.flow.server.auth.AnonymousAllowed;
  *
  * <p>Ruta: {@code inicio-sesion}.
  *
- * <p>Casos de uso: CU-11, CU-13
+ * <p>Casos de uso: CU-11, CU-12, CU-13, CU-15, CU-17
  */
 @Route("inicio-sesion")
 @PageTitle("Iniciar sesión")
 @AnonymousAllowed
-public class VistaInicioSesion extends VistaBase implements PantallaInicioSesion {
+public class VistaInicioSesion extends VistaBase implements PantallaInicioSesion, BeforeEnterObserver {
+
+    /** Presentador de P-01. */
+    private final PresentadorInicioSesion presentador;
 
     /** Formulario de usuario y contraseña. */
     private final LoginForm formulario = new LoginForm();
@@ -37,6 +43,7 @@ public class VistaInicioSesion extends VistaBase implements PantallaInicioSesion
      * @param presentador presentador de P-01
      */
     public VistaInicioSesion(PresentadorInicioSesion presentador) {
+        this.presentador = presentador;
         presentador.vincular(this);
         LoginI18n textos = LoginI18n.createDefault();
         LoginI18n.Form form = textos.getForm();
@@ -76,5 +83,20 @@ public class VistaInicioSesion extends VistaBase implements PantallaInicioSesion
     @Override
     public void habilitarEnvio(boolean habilitado) {
         formulario.setEnabled(habilitado);
+    }
+
+    /**
+     * Pasa al presentador el aviso de la dirección ({@code inicio-sesion?aviso=...}) que dejó el cierre de sesión.
+     *
+     * <p>Agregado en la versión 7.0.
+     *
+     * <p>Casos de uso: CU-12, CU-15, CU-17
+     * @param evento evento de navegación
+     */
+    @Override
+    public void beforeEnter(BeforeEnterEvent evento) {
+        List<String> avisos = evento.getLocation().getQueryParameters().getParameters()
+                .getOrDefault(AvisoInicioSesion.PARAMETRO, List.of());
+        presentador.alEntrar(avisos.isEmpty() ? null : avisos.get(0));
     }
 }

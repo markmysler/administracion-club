@@ -15,6 +15,7 @@ import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Validator;
 import com.vaadin.flow.data.validator.EmailValidator;
+import com.vaadin.flow.data.validator.RegexpValidator;
 import com.vaadin.flow.data.validator.StringLengthValidator;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
@@ -95,7 +96,8 @@ public class VistaFormularioCuenta extends VistaProtegida implements PantallaFor
         clave.setHelperText("De 15 a 64 caracteres; puede usar espacios.");
         alta.vincular(nombre, "nombre", List.of(longitud("Ingrese el nombre.", 1, 60)));
         alta.vincular(apellido, "apellido", List.of(longitud("Ingrese el apellido.", 1, 60)));
-        alta.vincular(usuario, "username", List.of(longitud("De 4 a 50 caracteres.", 4, 50)));
+        alta.vincular(usuario, "username", List.of(new RegexpValidator(
+                "De 4 a 50 caracteres: letras, dígitos, punto y guion.", "^[\\p{L}0-9.\\-]{4,50}$")));
         alta.vincular(email, "email", List.of(new EmailValidator("Ingrese un correo válido.")));
         alta.vincular(clave, "claveInicial", List.of(longitud("De 15 a 64 caracteres.", 15, 64)));
         alta.cargar(datos);
@@ -106,7 +108,9 @@ public class VistaFormularioCuenta extends VistaProtegida implements PantallaFor
     }
 
     /**
-     * Muestra el formulario de modificación de datos de acceso con el detalle de solo lectura.
+     * Muestra el formulario de modificación de datos de acceso con el detalle de solo lectura. Si la cuenta está
+     * inactiva, todos los campos quedan de solo lectura y no hay botón de guardar (CU-15 flujo Cuenta inactiva;
+     * cambio 7.0).
      *
      * <p>Casos de uso: CU-15, CU-16
      * @param datos datos de acceso precargados
@@ -124,7 +128,13 @@ public class VistaFormularioCuenta extends VistaProtegida implements PantallaFor
         modificacion.vincular(email, "email", List.of(new EmailValidator("Ingrese un correo válido.")));
         modificacion.vincular(clave, "nuevaClave", List.of(longitud("Hasta 64 caracteres.", 0, 64)));
         modificacion.cargar(datos);
-        modificacion.alEnviar(presentador::alModificar);
+        if ("Activa".equals(cuenta.estado())) {
+            modificacion.alEnviar(presentador::alModificar);
+        } else {
+            usuario.setReadOnly(true);
+            email.setReadOnly(true);
+            clave.setVisible(false);
+        }
         mostrar(new H2("Datos de acceso de " + cuenta.nombreCompleto()),
                 new Paragraph("Tipo de cuenta: " + cuenta.tipoCuenta() + " · Estado: " + cuenta.estado()),
                 modificacion);

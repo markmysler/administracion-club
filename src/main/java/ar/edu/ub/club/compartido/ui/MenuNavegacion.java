@@ -3,7 +3,6 @@ package ar.edu.ub.club.compartido.ui;
 import ar.edu.ub.club.compartido.seguridad.ControlAcceso;
 import ar.edu.ub.club.compartido.seguridad.SesionActual;
 import com.vaadin.flow.component.Composite;
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.sidenav.SideNav;
 import com.vaadin.flow.component.sidenav.SideNavItem;
@@ -105,14 +104,13 @@ public class MenuNavegacion extends Composite<SideNav> {
     }
 
     /**
-     * Pide al navegador ir a {@code inicio-sesion} y cierra la sesión ({@code cierreSesion.cerrarSesion()}); la UI se
-     * toma antes de cerrar porque al invalidar la sesión {@code UI.getCurrent()} deja de estar disponible.
+     * Cierra la sesión ({@code cierreSesion.cerrarSesion()}). La navegación a P-01 con el mensaje «Sesión cerrada»
+     * la pide {@code RegistroSesionWeb.cerrar(aviso)} antes de invalidar la sesión (cambio 7.0: antes el menú pedía
+     * {@code inicio-sesion} sin el aviso).
      *
      * <p>Casos de uso: CU-12
      */
     public void alCerrarSesion() {
-        UI ui = UI.getCurrent();
-        ui.getPage().setLocation("inicio-sesion");
         cierreSesion.cerrarSesion();
     }
 }

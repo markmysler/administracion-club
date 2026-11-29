@@ -372,7 +372,8 @@ public class ServicioAccesos {
      * y {@code contar(UsuarioPorEmail(email)) &gt; 0}); {@code usuario.actualizarDatosAcceso(username, email)}; una
      * clave nueva pasa por {@code politicaContrasenas.validar(clave, username)} y se guarda con {@code
      * usuario.cambiarClave(codificadorClave.codificar(clave))}. Revoca los tokens persistentes ({@code
-     * revocarTokensDe}) y, si cambió la clave, {@code invalidarSesionesDe(usuario)}. Audita el cambio.
+     * revocarTokensDe}) e invalida las sesiones abiertas de la cuenta ({@code invalidarSesionesDe(usuario)}), haya
+     * cambiado o no la clave (02D, CU-15; cambio 7.0: antes solo si cambiaba la clave). Audita el cambio.
      *
      * <p>Orden ({@code sec_cu15_p3.puml}): autorizar, cuenta activa (FA2), política (FA4), unicidad solo de los
      * datos que cambiaron (FA5), actualizar, {@code put}, tokens, sesiones, auditoría.
@@ -411,9 +412,7 @@ public class ServicioAccesos {
         }
         fachadaPersistencia.put(usuario);
         gestorSesiones.revocarTokensDe(usuario);
-        if (cambiaClave) {
-            gestorSesiones.invalidarSesionesDe(usuario);
-        }
+        gestorSesiones.invalidarSesionesDe(usuario);
         Map<String, Object> detalle = new LinkedHashMap<>();
         detalle.put("username", username);
         detalle.put("email", email);

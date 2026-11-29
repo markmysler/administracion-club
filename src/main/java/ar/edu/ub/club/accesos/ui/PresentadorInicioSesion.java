@@ -14,7 +14,7 @@ import java.util.Optional;
  * llama a la fachada dentro de {@code consultar(...)}, que convierte un {@code ErrorNegocio} en
  * {@code pantalla.mostrarError(motivo)} (FA4 a FA8).
  *
- * <p>Casos de uso: CU-11, CU-13
+ * <p>Casos de uso: CU-11, CU-12, CU-13, CU-15, CU-17
  */
 @SpringComponent
 @UIScope
@@ -67,5 +67,18 @@ public class PresentadorInicioSesion extends PresentadorBase<PantallaInicioSesio
      */
     public void alOlvidarClave() {
         pantalla.navegarA("recuperar-clave");
+    }
+
+    /**
+     * Al llegar a P-01 muestra el aviso que dejó el cierre de sesión anterior («Sesión cerrada» en CU-12 y CU-15,
+     * «Su cuenta fue desactivada» en CU-17); un código desconocido o ausente no muestra nada.
+     *
+     * <p>Agregado en la versión 7.0.
+     *
+     * <p>Casos de uso: CU-12, CU-15, CU-17
+     * @param codigoAviso valor del parámetro de consulta {@code aviso} (puede ser {@code null})
+     */
+    public void alEntrar(String codigoAviso) {
+        AvisoInicioSesion.desdeCodigo(codigoAviso).ifPresent(aviso -> pantalla.mostrarMensaje(aviso.texto()));
     }
 }
