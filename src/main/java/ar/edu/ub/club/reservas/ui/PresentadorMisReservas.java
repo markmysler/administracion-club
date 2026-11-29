@@ -124,19 +124,23 @@ public class PresentadorMisReservas extends PresentadorBase<PantallaMisReservas>
     }
 
     /**
-     * {@code ServicioReservas.cancelarReservaPropia(socioActual.obtener(), idReserva)}; si termina bien muestra
+     * {@code ServicioReservas.cancelarReservaPropia(socioActual.obtener(), idReserva, version)}, con la versión de
+     * la reserva que el socio vio en el detalle (control optimista); si termina bien muestra
      * «La reserva fue cancelada.», recarga con {@code cargar(filtro)} y vuelve a mostrar el detalle (estado «Cancelada»,
      * pasos 7 a 9); {@code alConflicto} → el aviso de reserva cambiada, recarga y vuelve a mostrar el detalle con su estado
-     * actual (flujo Reserva modificada por otro usuario).
+     * actual (flujo Reserva modificada por otro usuario: la fachada lanza {@code ConcurrenciaException} si la versión
+     * cambió, CU-30 FA5).
      *
      * <p>Casos de uso: CU-30
      * @param idReserva reserva a cancelar
+     * @param version versión de la reserva mostrada en el detalle
      */
-    public void alCancelar(Long idReserva) {
+    public void alCancelar(Long idReserva, Integer version) {
         idReservaEnCurso = idReserva;
         boolean cancelada;
         try {
-            cancelada = ejecutar(() -> servicioReservas.cancelarReservaPropia(socioActual.obtener(), idReserva));
+            cancelada = ejecutar(() -> servicioReservas.cancelarReservaPropia(socioActual.obtener(), idReserva,
+                    version));
         } finally {
             idReservaEnCurso = null;
         }

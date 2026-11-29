@@ -16,6 +16,9 @@ import ar.edu.ub.club.cuotas.ui.FilaCuota;
 import ar.edu.ub.club.recursos.aplicacion.ServicioRecursos;
 import ar.edu.ub.club.recursos.dominio.Cancha;
 import ar.edu.ub.club.recursos.dominio.Deporte;
+import ar.edu.ub.club.reservas.aplicacion.FiltroReservas;
+import ar.edu.ub.club.reservas.aplicacion.ServicioReservas;
+import ar.edu.ub.club.reservas.dominio.Reserva;
 import ar.edu.ub.club.socios.aplicacion.CriterioBusquedaSocio;
 import ar.edu.ub.club.socios.aplicacion.FichaSocio;
 import ar.edu.ub.club.socios.aplicacion.ServicioSocios;
@@ -29,9 +32,9 @@ import java.util.Optional;
 
 /**
  * Presentador de la pantalla P-19 (MVP, Vista Pasiva): grilla de turnos por cancha y horario para una fecha, con
- * filtros por deporte y cancha; para el administrador, la elección del socio de una reserva manual. No usa tipos
- * de Vaadin; cada llamada a una fachada va dentro de {@code ejecutar}/{@code consultar} de {@code PresentadorBase}
- * (sec_cu26_p1, sec_cu27_p1, sec_cu28_p1, sec_cu28_p2).
+ * filtros por deporte y cancha; para el administrador, quién ocupa cada turno y la elección del socio de una
+ * reserva manual. No usa tipos de Vaadin; cada llamada a una fachada va dentro de {@code ejecutar}/{@code
+ * consultar} de {@code PresentadorBase} (sec_cu26_p1, sec_cu27_p1, sec_cu28_p1, sec_cu28_p2).
  *
  * <p>Casos de uso: CU-26, CU-27, CU-28
  */
@@ -48,6 +51,9 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
     /** Fachada de socios (búsqueda y ficha del socio de una reserva manual). */
     private final ServicioSocios servicioSocios;
 
+    /** Fachada de reservas (reservas confirmadas de la fecha, para mostrar al administrador quién ocupa cada turno). */
+    private final ServicioReservas servicioReservas;
+
     /** Cuenta de la sesión. */
     private final UsuarioActual usuarioActual;
 
@@ -56,6 +62,9 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
 
     /** Mensaje que reemplaza la grilla cuando no hay deportes activos (CU-26 flujo Sin deportes activos). */
     static final String SIN_DEPORTES = "No hay canchas disponibles para reservar.";
+
+    /** Estado de las reservas que ocupan un turno (filtro de {@code reservasDelDia}). */
+    private static final String ESTADO_CONFIRMADA = "CONFIRMADA";
 
     /** Largo mínimo del texto de búsqueda de socio (CU-28 paso 3). */
     private static final int MINIMO_BUSQUEDA = 2;
@@ -76,15 +85,17 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
      * @param servicioRecursos fachada de recursos
      * @param servicioAgenda fachada de agenda
      * @param servicioSocios fachada de socios
+     * @param servicioReservas fachada de reservas
      * @param usuarioActual cuenta de la sesión
      * @param controlAcceso verificación de permisos
      */
     public PresentadorDisponibilidadCanchas(ServicioRecursos servicioRecursos, ServicioAgenda servicioAgenda,
-                                            ServicioSocios servicioSocios, UsuarioActual usuarioActual,
-                                            ControlAcceso controlAcceso) {
+                                            ServicioSocios servicioSocios, ServicioReservas servicioReservas,
+                                            UsuarioActual usuarioActual, ControlAcceso controlAcceso) {
         this.servicioRecursos = servicioRecursos;
         this.servicioAgenda = servicioAgenda;
         this.servicioSocios = servicioSocios;
+        this.servicioReservas = servicioReservas;
         this.usuarioActual = usuarioActual;
         this.controlAcceso = controlAcceso;
     }
@@ -140,10 +151,13 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
     }
 
     /**
-     * {@code ServicioAgenda.consultarDisponibilidad(filtro): List<TurnoDisponible>} → {@code FilaTurno.desde(t,
-     * esAdministrador)} ({@code esAdministrador} = {@code controlAcceso.tienePermiso(usuarioActual.obtener(),
-     * GESTIONAR_RESERVAS_CLUB)}); los errores de la fecha (FA2 a FA4) los muestra {@code consultar}. El deporte y la
-     * fecha son obligatorios.
+     * {@code ServicioAgenda.consultarDisponibilidad(filtro): List<TurnoDisponible>} → {@code FilaTurno}. Al socio
+     * se le muestran las filas sin ocupante ({@code FilaTurno.desde(t, false)}, RN-20); al administrador ({@code
+     * controlAcceso.tienePermiso(usuarioActual.obtener(), GESTIONAR_RESERVAS_CLUB)}) se le muestra en «Ocupado por»
+     * quién ocupa cada turno: el presentador pide las reservas confirmadas de la fecha, deporte y cancha con {@code
+     * ServicioReservas.consultarReservasClub} y arma las filas con {@code FilaTurno.conOcupantes} (CU-26
+     * restricciones). Los errores de la fecha (FA2 a FA4) los muestra {@code consultar}. El deporte y la fecha son
+     * obligatorios.
      *
      * <p>Casos de uso: CU-26, CU-27, CU-28
      * @param filtro fecha, deporte y cancha
@@ -159,7 +173,9 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
         }
         boolean esAdministrador = esAdministrativo();
         consultar(() -> servicioAgenda.consultarDisponibilidad(filtro)).ifPresent(turnos -> {
-            List<FilaTurno> filas = turnos.stream().map((TurnoDisponible t) -> FilaTurno.desde(t, esAdministrador)).toList();
+            List<FilaTurno> filas = esAdministrador
+                    ? FilaTurno.conOcupantes(turnos, reservasDelDia(filtro))
+                    : turnos.stream().map((TurnoDisponible t) -> FilaTurno.desde(t, false)).toList();
             pantalla.mostrarTurnos(filas);
             if (filas.stream().noneMatch(f -> "LIBRE".equals(f.estado()))) {
                 pantalla.mostrarMensaje("No hay turnos libres para la fecha elegida.");
@@ -242,6 +258,25 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
      */
     private boolean esAdministrativo() {
         return controlAcceso.tienePermiso(usuarioActual.obtener(), Permiso.GESTIONAR_RESERVAS_CLUB);
+    }
+
+    /**
+     * Reservas confirmadas de la fecha, el deporte y la cancha del filtro ({@code
+     * ServicioReservas.consultarReservasClub}), con las que se completa «Ocupado por» para el administrador; si la
+     * consulta falla, {@code consultar} muestra el error y la grilla queda sin ocupantes.
+     *
+     * <p>Casos de uso: CU-26, CU-28
+     * @param filtro filtro de disponibilidad consultado
+     * @return reservas confirmadas (vacía si la consulta falló)
+     */
+    private List<Reserva> reservasDelDia(FiltroDisponibilidad filtro) {
+        FiltroReservas criterio = new FiltroReservas();
+        criterio.setDesde(filtro.getFecha());
+        criterio.setHasta(filtro.getFecha());
+        criterio.setIdDeporte(filtro.getIdDeporte());
+        criterio.setIdCancha(filtro.getIdCancha());
+        criterio.setEstado(ESTADO_CONFIRMADA);
+        return consultar(() -> servicioReservas.consultarReservasClub(criterio)).orElse(List.of());
     }
 
     /**

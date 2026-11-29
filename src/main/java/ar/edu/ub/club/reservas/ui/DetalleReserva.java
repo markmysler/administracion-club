@@ -72,6 +72,18 @@ public record DetalleReserva(Long id, Long idSocio, String socio, String dniSoci
     }
 
     /**
+     * Devuelve los datos de la reserva como fila de la grilla (identificador, turno, cancha, deporte, socio, DNI,
+     * estado y versión), para abrir desde el detalle el mismo diálogo de cancelación que desde la grilla de P-22
+     * (CU-33 paso 3: datos de la reserva y versión leída).
+     *
+     * <p>Casos de uso: CU-33
+     * @return la fila equivalente
+     */
+    public FilaReserva aFila() {
+        return new FilaReserva(id, fecha, horaInicio, horaFin, cancha, deporte, socio, dniSocio, estado, version);
+    }
+
+    /**
      * Nombre visible de una cuenta ({@code Usuario.nombreCompleto()}).
      *
      * <p>Casos de uso: CU-29, CU-31

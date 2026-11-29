@@ -37,6 +37,9 @@ import java.util.List;
 @PageTitle("Mis reservas")
 public class VistaMisReservas extends VistaProtegida implements PantallaMisReservas {
 
+    /** Aclaración del diálogo «Cancelar reserva» (RN-10, CU-30 paso 2). */
+    static final String ACLARACION_CANCELACION = "La cancelación no genera cargos ni reintegros. El turno quedará libre";
+
     /** Presentador de P-21. */
     private final PresentadorMisReservas presentador;
 
@@ -157,7 +160,9 @@ public class VistaMisReservas extends VistaProtegida implements PantallaMisReser
     }
 
     /**
-     * Pide la confirmación de la cancelación (RN-10) y, si se confirma, llama a {@code presentador.alCancelar}.
+     * Pide la confirmación de la cancelación con la fecha, la hora y la cancha y la aclaración «La cancelación no
+     * genera cargos ni reintegros. El turno quedará libre» (RN-10, CU-30 paso 2) y, si se confirma, llama a {@code
+     * presentador.alCancelar(id, version)} con la versión de la reserva mostrada (control optimista, CU-30 FA5).
      *
      * <p>Casos de uso: CU-30
      * @param d reserva a cancelar
@@ -166,7 +171,8 @@ public class VistaMisReservas extends VistaProtegida implements PantallaMisReser
         DialogoConfirmacion dialogo = new DialogoConfirmacion("Cancelar reserva",
                 "¿Confirma la cancelación de la reserva del " + FormatoUI.fecha(d.fecha()) + " a las "
                         + FormatoUI.hora(d.horaInicio()) + " en " + d.cancha() + "?");
-        dialogo.alConfirmar(motivo -> presentador.alCancelar(d.id()));
+        dialogo.mostrarAdvertencias(List.of(ACLARACION_CANCELACION));
+        dialogo.alConfirmar(motivo -> presentador.alCancelar(d.id(), d.version()));
         dialogo.abrir();
     }
 
