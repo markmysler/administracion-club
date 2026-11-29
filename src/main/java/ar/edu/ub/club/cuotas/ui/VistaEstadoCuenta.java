@@ -75,6 +75,8 @@ public class VistaEstadoCuenta extends VistaProtegida implements PantallaEstadoC
 
     /**
      * Botones de la fila: «Pagar online» (si {@code admitePagoOnline}) y «Ver comprobantes» (cuota pagada).
+     * «Pagar online» queda deshabilitado al pulsarlo mientras se crea la intención, para evitar dos pagos
+     * pendientes; si la fachada rechaza, el presentador recarga la grilla y la fila vuelve con el botón habilitado.
      *
      * <p>Casos de uso: CU-05, CU-35
      * @param fila cuota
@@ -84,6 +86,7 @@ public class VistaEstadoCuenta extends VistaProtegida implements PantallaEstadoC
         Div contenedor = new Div();
         if (fila.admitePagoOnline()) {
             Button pagar = new Button("Pagar online", e -> presentador.alPagar(fila.id()));
+            pagar.setDisableOnClick(true);
             pagar.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SMALL);
             contenedor.add(pagar);
         }

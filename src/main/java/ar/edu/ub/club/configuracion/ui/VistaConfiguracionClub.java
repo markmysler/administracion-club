@@ -5,6 +5,7 @@ import ar.edu.ub.club.compartido.ui.DisposicionPrincipal;
 import ar.edu.ub.club.compartido.ui.FormularioEntidad;
 import ar.edu.ub.club.compartido.ui.VistaProtegida;
 import ar.edu.ub.club.configuracion.aplicacion.DatosConfiguracionClub;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.textfield.EmailField;
@@ -16,6 +17,7 @@ import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteParameters;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Vista de la pantalla P-34: Formulario de datos institucionales del club (MVP, Vista Pasiva: no tiene lógica, los
@@ -87,6 +89,24 @@ public class VistaConfiguracionClub extends VistaProtegida implements PantallaCo
     @Override
     protected void alEntrar(RouteParameters parametros, QueryParameters consulta) {
         presentador.cargar();
+    }
+
+    /**
+     * Pide a la {@code DisposicionPrincipal} que contiene la vista que vuelva a leer el nombre del club del
+     * encabezado ({@code DisposicionPrincipal.actualizarNombreClub()}).
+     *
+     * <p>Casos de uso: CU-41
+     */
+    @Override
+    public void actualizarNombreClub() {
+        Optional<Component> ancestro = getParent();
+        while (ancestro.isPresent()) {
+            if (ancestro.get() instanceof DisposicionPrincipal disposicion) {
+                disposicion.actualizarNombreClub();
+                return;
+            }
+            ancestro = ancestro.get().getParent();
+        }
     }
 
     /**

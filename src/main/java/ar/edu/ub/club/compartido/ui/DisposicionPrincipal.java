@@ -29,6 +29,9 @@ public class DisposicionPrincipal extends AppLayout implements RouterLayout, Aft
     /** Nombre del club en el encabezado (inyectado). */
     private final InformacionClub informacionClub;
 
+    /** Etiqueta del encabezado con el nombre del club. */
+    private final Span club = new Span();
+
     /**
      * Arma el encabezado, el menú y la zona de mensajes.
      *
@@ -39,7 +42,7 @@ public class DisposicionPrincipal extends AppLayout implements RouterLayout, Aft
     public DisposicionPrincipal(MenuNavegacion menu, InformacionClub informacionClub) {
         this.menu = menu;
         this.informacionClub = informacionClub;
-        Span club = new Span(informacionClub.nombreClub());
+        club.setText(informacionClub.nombreClub());
         club.addClassName("nombre-club");
         titulo.addClassName("titulo-pantalla");
         addToNavbar(new DrawerToggle(), club, titulo, mensajes);
@@ -72,5 +75,15 @@ public class DisposicionPrincipal extends AppLayout implements RouterLayout, Aft
      */
     public MensajeEstado mensajes() {
         return mensajes;
+    }
+
+    /**
+     * Vuelve a leer el nombre del club con {@code InformacionClub.nombreClub()} y lo muestra en el encabezado; la
+     * llama P-34 después de guardar los datos del club (CU-41 paso 7).
+     *
+     * <p>Casos de uso: CU-41
+     */
+    public void actualizarNombreClub() {
+        club.setText(informacionClub.nombreClub());
     }
 }

@@ -26,6 +26,9 @@ import java.util.Optional;
 @UIScope
 public class PresentadorEstadoCuenta extends PresentadorBase<PantallaEstadoCuenta> {
 
+    /** Aviso del flujo Pago online deshabilitado (CU-35, 07A P-25). */
+    static final String MENSAJE_PAGO_DESHABILITADO = "El pago puede realizarse en la administración del club";
+
     /** Fachada de socios: grupo y titularidad. */
     private final ServicioSocios servicioSocios;
 
@@ -59,7 +62,9 @@ public class PresentadorEstadoCuenta extends PresentadorBase<PantallaEstadoCuent
      * {@code ServicioSocios.consultarPerfilPropio(socio)} (grupo y titularidad), {@code
      * ServicioCuotas.consultarCuotasDeGrupo(idGrupo): List&lt;Cuota&gt;}, {@code
      * ServicioCuotas.pagoOnlineHabilitado(): boolean} → {@code FilaCuota.desde(cuota, esTitular && habilitado)};
-     * {@code ServicioCuotas.consultarSaldo(idGrupo)} → {@code ResumenSaldo} (sec_cu35_p1, pasos 1-6).
+     * {@code ServicioCuotas.consultarSaldo(idGrupo)} → {@code ResumenSaldo} (sec_cu35_p1, pasos 1-6). Si la cuenta
+     * es titular, la pasarela está deshabilitada y hay cuotas impagas, las filas salen sin «Pagar online» y se
+     * informa «El pago puede realizarse en la administración del club» (flujo Pago online deshabilitado).
      *
      * <p>Casos de uso: CU-05, CU-35
      */
@@ -78,8 +83,13 @@ public class PresentadorEstadoCuenta extends PresentadorBase<PantallaEstadoCuent
         boolean esTitular = grupo.getTitular() != null && socio != null && grupo.getTitular().getId().equals(socio.getId());
         boolean habilitado = consultar(servicioCuotas::pagoOnlineHabilitado).orElse(false);
         Optional<List<Cuota>> cuotas = consultar(() -> servicioCuotas.consultarCuotasDeGrupo(grupo.getId()));
-        cuotas.ifPresent(lista -> pantalla.mostrarCuotas(
-                lista.stream().map(c -> FilaCuota.desde(c, esTitular && habilitado)).toList(), esTitular));
+        cuotas.ifPresent(lista -> {
+            pantalla.mostrarCuotas(lista.stream().map(c -> FilaCuota.desde(c, esTitular && habilitado)).toList(),
+                    esTitular);
+            if (esTitular && !habilitado && lista.stream().anyMatch(Cuota::admitePago)) {
+                pantalla.mostrarMensaje(MENSAJE_PAGO_DESHABILITADO);
+            }
+        });
         consultar(() -> servicioCuotas.consultarSaldo(grupo.getId()))
                 .ifPresent(s -> pantalla.mostrarSaldo(ResumenSaldo.desde(s)));
     }

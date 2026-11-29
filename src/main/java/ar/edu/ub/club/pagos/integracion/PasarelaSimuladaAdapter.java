@@ -1,5 +1,6 @@
 package ar.edu.ub.club.pagos.integracion;
 
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.pagos.aplicacion.ServicioPagos;
 import ar.edu.ub.club.pagos.dominio.ConfiguracionPasarela;
@@ -42,17 +43,22 @@ public class PasarelaSimuladaAdapter implements PasarelaPago {
     /** Agregado en la implementación: fachada de pagos, obtenida en diferido para evitar el ciclo de dependencias. */
     private final ObjectProvider<ServicioPagos> servicioPagos;
 
+    /** Agregado en la implementación: reloj del sistema, para no ofrecer intenciones vencidas (RN-22). */
+    private final Reloj reloj;
+
     /**
      * Crea el adaptador.
      *
      * <p>Casos de uso: CU-35
      * @param urlBase URL pública del sistema
      * @param servicioPagos proveedor diferido de la fachada de pagos
+     * @param reloj reloj del sistema
      */
     public PasarelaSimuladaAdapter(@Value("${club.url-base:http://localhost:8080}") String urlBase,
-            ObjectProvider<ServicioPagos> servicioPagos) {
+            ObjectProvider<ServicioPagos> servicioPagos, Reloj reloj) {
         this.urlBase = urlBase.endsWith("/") ? urlBase.substring(0, urlBase.length() - 1) : urlBase;
         this.servicioPagos = servicioPagos;
+        this.reloj = reloj;
     }
 
     /**
@@ -99,33 +105,50 @@ public class PasarelaSimuladaAdapter implements PasarelaPago {
      * Devuelve la intención para mostrarla en P-27 (concepto, importe y vencimiento; {@code
      * PresentadorSimuladorPasarela} arma {@code ResumenIntencionSimulada}).
      *
+     * Si la intención no existe o ya venció ({@code venceEn} anterior a {@code Reloj.ahora()}, RN-22) devuelve
+     * null: el presentador informa «La intención de pago no existe o venció» y la vista no ofrece los botones.
+     *
      * <p>Casos de uso: CU-35
      * @param idPreferencia Intención.
-     * @return {@code IntencionSimulada} (idPreferencia, referenciaExterna, concepto, importe, venceEn, urlRetorno).
-     * @throws ErrorNegocio si la intención no existe
+     * @return {@code IntencionSimulada} (idPreferencia, referenciaExterna, concepto, importe, venceEn, urlRetorno),
+     *         o null si no existe o venció.
      */
     public IntencionSimulada obtenerIntencion(String idPreferencia) {
         IntencionSimulada intencion = idPreferencia == null ? null : intenciones.get(idPreferencia);
-        if (intencion == null) {
-            throw new ErrorNegocio("La intención de pago no existe o ya no está disponible.");
+        if (intencion == null || vencida(intencion)) {
+            return null;
         }
         return intencion;
+    }
+
+    /**
+     * Indica si la intención ya venció: {@code venceEn} anterior a {@code Reloj.ahora()} (RN-22).
+     *
+     * <p>Casos de uso: CU-35
+     * @param intencion Intención.
+     * @return true si venció.
+     */
+    private boolean vencida(IntencionSimulada intencion) {
+        return intencion.getVenceEn() != null && intencion.getVenceEn().isBefore(reloj.ahora());
     }
 
     /**
      * Registra el resultado, notifica al sistema con {@code ServicioPagos.confirmarResultadoPasarela(idPagoPasarela)}
      * (la misma confirmación que dispara el webhook) y devuelve la URL de retorno ({@code
      * /pagos/retorno?referencia=(uuid)}, la misma que usa Mercado Pago), que lleva a P-26. Si la intención ya se
-     * resolvió solo devuelve la URL.
+     * resolvió solo devuelve la URL. Una intención inexistente o vencida no se resuelve.
      *
      * <p>Casos de uso: CU-35
      * @param idPreferencia Intención.
      * @param aprobado Resultado elegido.
      * @return URL de retorno.
-     * @throws ErrorNegocio si la intención no existe
+     * @throws ErrorNegocio «La intención de pago no existe o venció» si la intención no existe o venció
      */
     public String resolverPago(String idPreferencia, boolean aprobado) {
         IntencionSimulada intencion = obtenerIntencion(idPreferencia);
+        if (intencion == null) {
+            throw new ErrorNegocio("La intención de pago no existe o venció");
+        }
         if (resueltas.containsKey(idPreferencia)) {
             return intencion.getUrlRetorno();
         }

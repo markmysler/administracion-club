@@ -1,6 +1,7 @@
 package ar.edu.ub.club.accesos.ui;
 
 import ar.edu.ub.club.compartido.ui.VistaBase;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.H2;
@@ -23,10 +24,13 @@ import java.util.List;
  *
  * <p>Casos de uso: CU-13
  */
-@Route("restablecer-clave")
+@Route(VistaRestablecerClave.RUTA)
 @PageTitle("Restablecer contraseña")
 @AnonymousAllowed
 public class VistaRestablecerClave extends VistaBase implements PantallaRestablecerClave, BeforeEnterObserver {
+
+    /** Ruta de P-03 (sin el parámetro {@code token}). */
+    static final String RUTA = "restablecer-clave";
 
     /** Presentador de P-03. */
     private final PresentadorRestablecerClave presentador;
@@ -61,7 +65,10 @@ public class VistaRestablecerClave extends VistaBase implements PantallaRestable
     }
 
     /**
-     * Lee el parámetro {@code token} de la URL y se lo entrega al presentador (CU-13 paso 10).
+     * Lee el parámetro {@code token} de la URL y se lo entrega al presentador, que lo conserva (CU-13 paso 10);
+     * luego lo quita de la barra de direcciones con {@code History.replaceState(null, "restablecer-clave")}, que se
+     * ejecuta antes de responder al navegador (después de que el enrutador actualice la URL), para que el token no
+     * quede en el historial ni a la vista.
      *
      * <p>Casos de uso: CU-13
      * @param evento evento de navegación
@@ -70,6 +77,10 @@ public class VistaRestablecerClave extends VistaBase implements PantallaRestable
     public void beforeEnter(BeforeEnterEvent evento) {
         List<String> valores = evento.getLocation().getQueryParameters().getParameters().get("token");
         presentador.alEntrar(valores == null || valores.isEmpty() ? null : valores.get(0));
+        if (valores != null && !valores.isEmpty()) {
+            UI ui = evento.getUI();
+            ui.beforeClientResponse(this, contexto -> ui.getPage().getHistory().replaceState(null, RUTA));
+        }
     }
 
     /**

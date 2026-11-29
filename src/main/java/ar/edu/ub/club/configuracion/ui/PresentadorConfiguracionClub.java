@@ -42,7 +42,8 @@ public class PresentadorConfiguracionClub extends PresentadorBase<PantallaConfig
     }
 
     /**
-     * {@code ServicioConfiguracionClub.modificar(datos)}; si se guardó, muestra los datos guardados y el mensaje
+     * {@code ServicioConfiguracionClub.modificar(datos)}; si se guardó, muestra los datos guardados, el mensaje
+     * «Datos del club actualizados» y actualiza el nombre del encabezado con {@code pantalla.actualizarNombreClub()}
      * (CU-41 pasos 3-7); si no, {@code PresentadorBase} marca el campo con el motivo (FA2).
      *
      * <p>Casos de uso: CU-41
@@ -51,7 +52,8 @@ public class PresentadorConfiguracionClub extends PresentadorBase<PantallaConfig
     public void alGuardar(DatosConfiguracionClub datos) {
         consultar(() -> servicioConfiguracionClub.modificar(datos)).ifPresent(c -> {
             pantalla.mostrarDatos(DatosConfiguracionClub.desde(c));
-            pantalla.mostrarMensaje("Datos guardados.");
+            pantalla.mostrarMensaje("Datos del club actualizados");
+            pantalla.actualizarNombreClub();
         });
     }
 }
