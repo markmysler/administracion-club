@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.accesos.dominio.Usuario;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.seguridad.ControlAcceso;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
 import ar.edu.ub.club.cuotas.aplicacion.ServicioCuotas;
@@ -52,7 +53,7 @@ class PresentadorPagosComprobantesTest {
         when(servicioPagos.consultarPagos(any(), any())).thenReturn(List.of());
         presentador = new PresentadorPagosComprobantes(servicioPagos, mock(ServicioSocios.class),
                 mock(ServicioCuotas.class), mock(ServicioGruposFamiliares.class), usuarioActual,
-                mock(SocioActual.class), controlAcceso);
+                mock(SocioActual.class), controlAcceso, mock(Reloj.class));
         presentador.vincular(pantalla);
     }
 

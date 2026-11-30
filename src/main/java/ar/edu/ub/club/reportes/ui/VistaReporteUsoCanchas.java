@@ -1,6 +1,5 @@
 package ar.edu.ub.club.reportes.ui;
 
-import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
 import ar.edu.ub.club.compartido.ui.DisposicionPrincipal;
 import ar.edu.ub.club.compartido.ui.FiltroFechas;
@@ -72,7 +71,7 @@ public class VistaReporteUsoCanchas extends VistaProtegida implements PantallaRe
     public VistaReporteUsoCanchas(PresentadorReporteUsoCanchas presentador) {
         this.presentador = presentador;
         presentador.vincular(this);
-        LocalDate hoy = LocalDate.now(RelojSistema.ZONA_CLUB);
+        LocalDate hoy = presentador.hoy();
         periodo.fijar(hoy.withDayOfMonth(1), hoy.withDayOfMonth(hoy.lengthOfMonth()));
         deporte.setClearButtonVisible(true);
         cancha.setClearButtonVisible(true);

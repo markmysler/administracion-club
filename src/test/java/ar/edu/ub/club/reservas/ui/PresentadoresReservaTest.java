@@ -17,7 +17,6 @@ import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.agenda.aplicacion.FiltroDisponibilidad;
 import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
 import ar.edu.ub.club.compartido.dominio.Reloj;
-import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.excepciones.ConcurrenciaException;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.ui.FormatoUI;
@@ -61,7 +60,7 @@ class PresentadoresReservaTest {
     /** Momento actual del club en las pruebas. */
     private static final LocalDateTime AHORA = LocalDateTime.of(2026, 11, 20, 18, 30);
 
-    /** Reloj simulado que devuelve {@code AHORA}. */
+    /** Reloj simulado que devuelve {@code AHORA} y su fecha. */
     private Reloj reloj;
 
     /** Turno libre de prueba. */
@@ -80,6 +79,7 @@ class PresentadoresReservaTest {
         notificaciones = mock(ServicioNotificaciones.class);
         reloj = mock(Reloj.class);
         when(reloj.ahora()).thenReturn(AHORA);
+        when(reloj.hoy()).thenReturn(AHORA.toLocalDate());
         when(reservas.consultarReserva(any())).thenReturn(mock(Reserva.class, RETURNS_DEEP_STUBS));
     }
 
@@ -154,7 +154,8 @@ class PresentadoresReservaTest {
     }
 
     /**
-     * P-21 arranca con «Vigentes» (CONFIRMADA) y las fechas de hoy a hoy + 30 días.
+     * P-21 arranca con «Vigentes» (CONFIRMADA) y las fechas de hoy a hoy + 30 días, donde «hoy» es la fecha del
+     * reloj del club inyectado ({@code Reloj.hoy()}), no la del sistema (MODELO §12.4, punto 10).
      *
      * <p>Casos de uso: CU-29
      */
@@ -167,11 +168,12 @@ class PresentadoresReservaTest {
 
         presentador.cargarInicial();
 
-        LocalDate hoy = LocalDate.now(RelojSistema.ZONA_CLUB);
-        verify(pantalla).mostrarFiltro(hoy, hoy.plusDays(30), "CONFIRMADA");
+        LocalDate hoy = LocalDate.of(2026, 11, 20);
+        verify(pantalla).mostrarFiltro(hoy, LocalDate.of(2026, 12, 20), "CONFIRMADA");
         ArgumentCaptor<FiltroReservas> filtro = ArgumentCaptor.forClass(FiltroReservas.class);
         verify(reservas).consultarReservasPropias(any(), filtro.capture());
         assertEquals("CONFIRMADA", filtro.getValue().getEstado());
+        assertEquals(hoy, filtro.getValue().getDesde());
         assertEquals(hoy.plusDays(30), filtro.getValue().getHasta());
     }
 
@@ -299,7 +301,7 @@ class PresentadoresReservaTest {
     void modificarRefrescaTurnosTrasTurnoOcupado() {
         PantallaModificarReserva pantalla = mock(PantallaModificarReserva.class);
         PresentadorModificarReserva presentador = new PresentadorModificarReserva(reservas,
-                mock(ServicioRecursos.class), agenda, mock(UsuarioActual.class));
+                mock(ServicioRecursos.class), agenda, mock(UsuarioActual.class), reloj);
         presentador.vincular(pantalla);
         FiltroDisponibilidad filtro = new FiltroDisponibilidad();
         filtro.setFecha(turno.fecha());
@@ -322,7 +324,7 @@ class PresentadoresReservaTest {
     void modificarNoRefrescaTurnosAnteOtroRechazo() {
         PantallaModificarReserva pantalla = mock(PantallaModificarReserva.class);
         PresentadorModificarReserva presentador = new PresentadorModificarReserva(reservas,
-                mock(ServicioRecursos.class), agenda, mock(UsuarioActual.class));
+                mock(ServicioRecursos.class), agenda, mock(UsuarioActual.class), reloj);
         presentador.vincular(pantalla);
         FiltroDisponibilidad filtro = new FiltroDisponibilidad();
         filtro.setFecha(turno.fecha());
@@ -420,7 +422,7 @@ class PresentadoresReservaTest {
     void modificarVuelveConElDetalleDeLaReserva() {
         PantallaModificarReserva pantallaModificar = mock(PantallaModificarReserva.class);
         PresentadorModificarReserva modificar = new PresentadorModificarReserva(reservas,
-                mock(ServicioRecursos.class), agenda, mock(UsuarioActual.class));
+                mock(ServicioRecursos.class), agenda, mock(UsuarioActual.class), reloj);
         modificar.vincular(pantallaModificar);
         when(reservas.modificarReserva(any(), any(), any(), eq(10L), any())).thenReturn(mock(Reserva.class));
         modificar.cargar(7L);
