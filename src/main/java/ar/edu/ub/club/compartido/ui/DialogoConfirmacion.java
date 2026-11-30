@@ -21,6 +21,15 @@ import java.util.function.Consumer;
  */
 public class DialogoConfirmacion extends Composite<Dialog> {
 
+    /** Largo mínimo del motivo obligatorio (07A, diálogo de CU-33: de 3 a 200 caracteres). */
+    static final int LARGO_MINIMO_MOTIVO = 3;
+
+    /** Largo máximo del motivo. */
+    static final int LARGO_MAXIMO_MOTIVO = 200;
+
+    /** Mensaje del motivo fuera de rango (el mismo texto que usa la fachada de reservas). */
+    static final String MENSAJE_MOTIVO = "El motivo debe tener entre 3 y 200 caracteres.";
+
     /** Cuerpo del diálogo. */
     private final VerticalLayout cuerpo = new VerticalLayout();
 
@@ -83,7 +92,7 @@ public class DialogoConfirmacion extends Composite<Dialog> {
         this.motivoObligatorio = obligatorio;
         this.motivo = new TextArea("Motivo");
         motivo.setWidthFull();
-        motivo.setMaxLength(200);
+        motivo.setMaxLength(LARGO_MAXIMO_MOTIVO);
         cuerpo.add(motivo);
     }
 
@@ -126,7 +135,9 @@ public class DialogoConfirmacion extends Composite<Dialog> {
     }
 
     /**
-     * Valida el motivo obligatorio, cierra y avisa al oyente.
+     * Valida el motivo obligatorio, cierra y avisa al oyente. Cambio 7.0 (MODELO §12.4, punto 11): un motivo
+     * obligatorio debe tener de 3 a 200 caracteres; si no, el diálogo queda abierto con el campo marcado (antes solo
+     * se verificaba que no estuviera vacío y el rechazo llegaba después, desde la fachada, con el diálogo cerrado).
      *
      * <p>Casos de uso: CU-03, CU-08, CU-09, CU-17, CU-20, CU-22, CU-23, CU-24, CU-30, CU-33
      */
@@ -137,7 +148,26 @@ public class DialogoConfirmacion extends Composite<Dialog> {
             motivo.setInvalid(true);
             return;
         }
+        if (motivoObligatorio && !largoValido(texto)) {
+            motivo.setErrorMessage(MENSAJE_MOTIVO);
+            motivo.setInvalid(true);
+            return;
+        }
         cerrar();
         alConfirmar.accept(texto == null || texto.isBlank() ? null : texto.trim());
+    }
+
+    /**
+     * Indica si el motivo, sin espacios en los extremos, tiene de 3 a 200 caracteres.
+     *
+     * <p>Agregado en la versión 7.0 (MODELO §12.4, punto 11).
+     *
+     * <p>Casos de uso: CU-33
+     * @param texto motivo ingresado
+     * @return true si el largo es válido
+     */
+    static boolean largoValido(String texto) {
+        int largo = texto == null ? 0 : texto.strip().length();
+        return largo >= LARGO_MINIMO_MOTIVO && largo <= LARGO_MAXIMO_MOTIVO;
     }
 }

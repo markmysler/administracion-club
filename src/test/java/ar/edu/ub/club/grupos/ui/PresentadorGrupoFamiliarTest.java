@@ -309,6 +309,27 @@ class PresentadorGrupoFamiliarTest {
     }
 
     /**
+     * La búsqueda de grupos exige de 2 a 60 caracteres y no llama a la fachada si no se cumple (MODELO §12.4,
+     * punto 2).
+     *
+     * <p>Casos de uso: CU-10
+     */
+    @Test
+    void busquedaDeGruposExigeDeDosASesentaCaracteres() {
+        ServicioGruposFamiliares servicio = mock(ServicioGruposFamiliares.class);
+        PresentadorGrupoFamiliar presentador = new PresentadorGrupoFamiliar(servicio, mock(ServicioSocios.class));
+        PantallaFalsa pantalla = new PantallaFalsa();
+        presentador.vincular(pantalla);
+
+        presentador.alBuscarGrupo(" G ");
+        presentador.alBuscarGrupo("x".repeat(61));
+
+        verify(servicio, never()).buscarGrupos(any());
+        assertEquals(List.of(PresentadorAsociarSocio.MENSAJE_TEXTO, PresentadorAsociarSocio.MENSAJE_TEXTO),
+                pantalla.errores);
+    }
+
+    /**
      * «Ver ficha» de un integrante navega a su ficha P-08 sin llamar a las fachadas (CU-10 pasos 7 y 8).
      *
      * <p>Casos de uso: CU-04, CU-10

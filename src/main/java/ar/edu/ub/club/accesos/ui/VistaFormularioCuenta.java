@@ -110,7 +110,7 @@ public class VistaFormularioCuenta extends VistaProtegida implements PantallaFor
         alta.vincular(nombre, "nombre", List.of(longitud("Ingrese el nombre.", 1, 60)));
         alta.vincular(apellido, "apellido", List.of(longitud("Ingrese el apellido.", 1, 60)));
         alta.vincular(usuario, "username", List.of(new RegexpValidator(
-                "De 4 a 50 caracteres: letras, dígitos, punto y guion.", "^[\\p{L}0-9.\\-]{4,50}$")));
+                "De 4 a 50 caracteres: letras, dígitos, punto y guion.", Usuario.PATRON_USERNAME)));
         alta.vincular(email, "email", List.of(new EmailValidator("Ingrese un correo válido.")));
         alta.vincular(clave, "claveInicial", List.of(longitud("De 15 a 64 caracteres.", 15, 64)));
         alta.cargar(datos);

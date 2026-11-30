@@ -52,13 +52,19 @@ public class PresentadorGrupoFamiliar extends PresentadorBase<PantallaGrupoFamil
     /**
      * {@code ServicioGruposFamiliares.buscarGrupos(new CriterioBusquedaGrupo(texto, null))} →
      * {@code FilaGrupo.desde(r)} → {@code mostrarGrupos}; sin coincidencias lo informa (CU-10 FA1); con un único
-     * resultado además abre su detalle ({@code cargar}, 07A P-11).
+     * resultado además abre su detalle ({@code cargar}, 07A P-11). Cambio 7.0 (MODELO §12.4, punto 2): el texto debe
+     * tener de 2 a 60 caracteres, como en CU-07 y CU-36; si no, marca el campo {@code texto} sin llamar a la fachada.
      *
      * <p>Casos de uso: CU-10
      * @param texto DNI o nombre de un integrante o del titular
      */
     public void alBuscarGrupo(String texto) {
-        consultar(() -> servicioGruposFamiliares.buscarGrupos(new CriterioBusquedaGrupo(texto, null)).stream()
+        String buscado = texto == null ? "" : texto.strip();
+        if (buscado.length() < 2 || buscado.length() > 60) {
+            pantalla.marcarCampo("texto", PresentadorAsociarSocio.MENSAJE_TEXTO);
+            return;
+        }
+        consultar(() -> servicioGruposFamiliares.buscarGrupos(new CriterioBusquedaGrupo(buscado, null)).stream()
                 .map(FilaGrupo::desde).toList()).ifPresent(filas -> {
                     pantalla.mostrarGrupos(filas);
                     if (filas.isEmpty()) {

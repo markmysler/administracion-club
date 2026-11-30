@@ -71,7 +71,8 @@ public class VistaDeportes extends VistaProtegida implements PantallaDeportes {
     }
 
     /**
-     * Arma la grilla con sus acciones por fila, el botón «Nuevo deporte» y el panel de edición.
+     * Arma la grilla con sus acciones por fila, el botón «Nuevo deporte» y el panel de edición. «Desactivar» solo se
+     * ofrece en deportes activos (cambio 7.0, MODELO §12.4, punto 6, como en P-13 y P-16).
      *
      * <p>Casos de uso: CU-18, CU-19, CU-20
      */
@@ -84,7 +85,7 @@ public class VistaDeportes extends VistaProtegida implements PantallaDeportes {
         tabla.agregarColumna("Canchas", FilaDeporte::cantidadCanchas);
         tabla.agregarColumna("Estado", f -> f.activo() ? "Activo" : "Inactivo");
         tabla.agregarColumnaAccion("Modificar", presentador::alEditar);
-        tabla.agregarColumnaAccion("Desactivar", f -> presentador.alDesactivar(f.id()));
+        tabla.agregarColumnaAccion("Desactivar", f -> presentador.alDesactivar(f.id()), FilaDeporte::activo);
 
         TextField nombre = new TextField("Nombre");
         nombre.setMaxLength(40);

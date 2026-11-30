@@ -62,7 +62,8 @@ public class PresentadorCategorias extends PresentadorBase<PantallaCategorias> {
      * {@code cargar()} e informa que los importes rigen desde la próxima cuota (RN-08). Si la fachada lanza
      * {@code ErrorNegocio} en el campo {@code activa} (categoría en uso por socios activos), muestra el mensaje con
      * la cantidad de socios ({@code mostrarError}) y vuelve a marcar la casilla «Activa» ({@code marcarActiva},
-     * CU-06 flujo Categoría en uso, 07A P-10).
+     * CU-06 flujo Categoría en uso, 07A P-10). Cambio 7.0 (MODELO §12.4, punto 1): usa {@code consultar}, porque
+     * las dos operaciones devuelven la {@code CategoriaSocio} guardada (criterio de P-55).
      *
      * <p>Casos de uso: CU-06
      * @param idCategoria categoría modificada o {@code null} para el alta
@@ -70,20 +71,18 @@ public class PresentadorCategorias extends PresentadorBase<PantallaCategorias> {
      */
     public void alGuardar(Long idCategoria, DatosCategoria datos) {
         ErrorNegocio[] enUso = new ErrorNegocio[1];
-        boolean guardada = ejecutar(() -> {
+        boolean guardada = consultar(() -> {
             try {
-                if (idCategoria == null) {
-                    servicioSocios.registrarCategoria(datos);
-                } else {
-                    servicioSocios.modificarCategoria(idCategoria, datos);
-                }
+                return idCategoria == null
+                        ? servicioSocios.registrarCategoria(datos)
+                        : servicioSocios.modificarCategoria(idCategoria, datos);
             } catch (ErrorNegocio ex) {
                 if ("activa".equals(ex.getCampo())) {
                     enUso[0] = ex;
                 }
                 throw ex;
             }
-        });
+        }).isPresent();
         if (enUso[0] != null) {
             pantalla.mostrarError(enUso[0].getMensaje());
             pantalla.marcarActiva();
