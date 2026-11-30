@@ -468,6 +468,30 @@ P-36 a P-38, P-41, P-42, P-44, P-45, P-54, P-55, P-57 a P-62 y P-64 a P-66, P-68
 | U7-5 | verificación | CU-05, CU-37 (y toda navegación con consulta) | `VistaBase.navegarA` → `VistaBase.navegar(ruta)` y `VistaBase.destino(ruta): Location` (estáticos de paquete, nuevos); `DialogoBase.navegarA` usa `navegar` | **Defecto confirmado** (bytecode de Vaadin 24.9 y `NavegacionConConsultaTest`): `UI.navigate(String)` arma `Location(ruta, QueryParameters.empty())`, el «?periodo=…» quedaba en el camino y P-25 → P-28 no filtraba por período | Separa camino y consulta y navega con `navigate(camino, QueryParameters)` | sec_cu05 (P-25 → P-28), sec_cu37_p1, 07B compartido.ui |
 | U7-6 | P-35 (alcance) | CU-02, CU-06, CU-07, CU-09, CU-36 | Literales visibles: `ServicioGruposFamiliares.asociarSocio` y `quitarSocio`, `GrupoFamiliar.quitarIntegrante`, `PresentadorPagoManual.cargar`, `ServicioSocios.modificarCategoria`, `PresentadorFormularioSocio.cargar`; prueba `ArquitecturaCapasTest.ningunTextoVisibleMuestraCodigosDeCasoDeUso` | Seis mensajes nombraban el caso de uso («… con CU-08.», «(CU-08)», «(CU-34)», «(CU-02)», «(CU-06)») | «… primero designe otro titular en Grupos familiares.» · «El socio es el titular del grupo: primero designe otro titular.» · «… primero debe designarse otro titular del grupo.» · «Debe habilitarse un medio de pago manual en Medios de pago y pasarela.» · «… socio(s) activo(s): primero cambie la categoría de esos socios.» · «Primero debe configurarse una categoría de socio activa en Categorías.» | 07A P-08/P-12, P-11, P-30, P-10, P-07 |
 
+### Preguntas nuevas de las sesiones 08 (MODELO §12.4) y pendientes del 02D_7.0
+
+| # | Origen | CU | Elemento | Antes | Ahora (7.0) | Diagramas |
+|---|---|---|---|---|---|---|
+| V7-1 | §12.4.1 | CU-06 | `PresentadorCategorias.alGuardar` | `ejecutar` | `consultar` (`registrarCategoria`/`modificarCategoria` devuelven `CategoriaSocio`; criterio P-55) | sec_cu06 |
+| V7-2 | §12.4.2 | CU-10 | `PresentadorGrupoFamiliar.alBuscarGrupo` | Cualquier texto | De 2 a 60 caracteres; si no, `marcarCampo("texto", PresentadorAsociarSocio.MENSAJE_TEXTO)` sin llamar a la fachada | sec_cu10, 07A P-11 |
+| V7-3 | §12.4.6 | CU-20 | `VistaDeportes` (columna «Desactivar», predicado `FilaDeporte::activo`) | En todas las filas | Solo en deportes activos | 07A P-15 |
+| V7-4 | §12.4.8 | CU-01, CU-02 | — | — | Sin cambio de código: se mantiene el orden de validación del código | — |
+| V7-5 | §12.4.9 | CU-14 | `VistaFormularioCuenta.mostrarAlta` | Expresión regular copiada | `Usuario.PATRON_USERNAME` | 07B accesos.ui |
+| V7-6 | §12.4.10 | CU-24 | `PresentadorDisponibilidadClub(servicioAgenda, reloj)`; `cargar` | `LocalDate.now(ZONA_CLUB)` | `reloj.hoy()` | sec_cu24 (`:Reloj`), 07B |
+| V7-7 | §12.4.10 | CU-26, CU-27, CU-28 | `PresentadorDisponibilidadCanchas(servicioRecursos, servicioAgenda, servicioSocios, servicioReservas, usuarioActual, controlAcceso, reloj)`; `mostrarRango` | `now(ZONA_CLUB)` | `reloj.hoy()` | sec_cu26_p1, 07B |
+| V7-8 | §12.4.10 | CU-29 | `PresentadorMisReservas.cargarInicial` | `now(ZONA_CLUB)` | `reloj.hoy()` | sec_cu29 |
+| V7-9 | §12.4.10 | CU-32 | `PresentadorModificarReserva(servicioReservas, servicioRecursos, servicioAgenda, usuarioActual, reloj)`; `cargar`, `informarSiNoModificable` | `now(ZONA_CLUB)` | `reloj.ahora()` | sec_cu32, 07B |
+| V7-10 | §12.4.10 | CU-05, CU-37 | `PresentadorPagosComprobantes(…, controlAcceso, reloj)`, `hoy()` nuevo; `VistaPagosComprobantes` lo usa | La vista usaba `now(ZONA_CLUB)` | Rango inicial desde `presentador.hoy()` | sec_cu37_p1, 07B |
+| V7-11 | §12.4.10 | CU-39 | `PresentadorReporteCuotas(servicioReportes, reloj)`, `hoy()` nuevo; `VistaReporteCuotas` | ídem | ídem | sec_cu39, 07B |
+| V7-12 | §12.4.10 | CU-38 | `PresentadorReporteUsoCanchas(servicioRecursos, servicioReportes, reloj)`, `hoy()` nuevo; `VistaReporteUsoCanchas` | ídem | ídem | sec_cu38, 07B |
+| V7-13 | §12.4.10 | CU-31 | `PresentadorReservasClub.hoy()` nuevo; `VistaReservasClub.alEntrar` | `LocalDate.now()` **sin zona** (fecha del servidor) | Fecha del club | sec_cu31 |
+| V7-14 | §12.4.11 | CU-33 | `DialogoConfirmacion.confirmar` (privado), `largoValido(texto)` estático de paquete; constantes `LARGO_MINIMO_MOTIVO`, `LARGO_MAXIMO_MOTIVO`, `MENSAJE_MOTIVO` | Solo verificaba que el motivo no estuviera vacío; el largo lo rechazaba la fachada con el diálogo ya cerrado | Con motivo obligatorio exige de 3 a 200 caracteres y deja el diálogo abierto con «El motivo debe tener entre 3 y 200 caracteres.» | sec_cu33, 07A diálogo de CU-33 |
+| V7-15 | 02D_7.0 D-2 / P-32 | CU-28 | `PresentadorConfirmarReserva.confirmacion` (privado) | «Reserva registrada para Apellido, Nombre» | «Reserva registrada para Apellido, Nombre el dd/mm/aaaa de HH:MM a HH:MM en <cancha>» | sec_cu28, 07A P-20 |
+| V7-16 | 02D_7.0 D-5 | CU-03 | `PresentadorDesactivarSocio.alConflicto` (redefinido) | Mostraba «… Se vuelven a cargar.» sin recargar | Repite el primer paso (reservas afectadas y candidatos; cierra si el socio ya está inactivo). `PresentadorDeportes` y `PresentadorCanchas` ya lo hacían (R7-1) | sec_cu03, est_dialogo_baja |
+
+La única lectura del reloj del sistema que queda en `ui` es `Instant.now()` en `PresentadorResultadoPago`: programa el
+reintento de la consulta de P-26 cada 3 segundos y no es hora del club.
+
 ### Estado de las listas «A decidir» y «Defectos NO corregidos» de la primera ronda
 
 Todas se resolvieron con `PREGUNTAS_7.0.md` (MODELO §12.2) o con la segunda ronda tipo 5: las que cambian el código
