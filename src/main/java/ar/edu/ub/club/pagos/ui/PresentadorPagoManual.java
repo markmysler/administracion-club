@@ -110,7 +110,7 @@ public class PresentadorPagoManual extends PresentadorBase<PantallaPagoManual> {
                     .toList();
             pantalla.mostrarMedios(opciones);
             if (opciones.isEmpty()) {
-                pantalla.mostrarError("Debe habilitarse un medio manual (CU-34)");
+                pantalla.mostrarError("Debe habilitarse un medio de pago manual en Medios de pago y pasarela.");
             }
         });
     }

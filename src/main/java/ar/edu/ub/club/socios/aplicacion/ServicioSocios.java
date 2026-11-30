@@ -441,7 +441,7 @@ public class ServicioSocios {
             long enUso = fachadaPersistencia.contar(new SociosActivosDeCategoria(id));
             if (enUso > 0) {
                 throw new ErrorNegocio("activa", "La categoría está asignada a " + enUso
-                        + " socio(s) activo(s): primero cambie su categoría (CU-02).");
+                        + " socio(s) activo(s): primero cambie la categoría de esos socios.");
             }
         }
         String anterior = resumenCategoria(categoria);

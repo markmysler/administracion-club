@@ -120,7 +120,7 @@ class PresentadorCategoriasTest {
     void categoriaEnUsoVuelveAMarcarActiva() {
         ServicioSocios servicio = mock(ServicioSocios.class);
         when(servicio.modificarCategoria(eq(3L), any())).thenThrow(new ErrorNegocio("activa",
-                "La categoría está asignada a 2 socio(s) activo(s): primero cambie su categoría (CU-02)."));
+                "La categoría está asignada a 2 socio(s) activo(s): primero cambie la categoría de esos socios."));
         PresentadorCategorias presentador = new PresentadorCategorias(servicio);
         PantallaFalsa pantalla = new PantallaFalsa();
         presentador.vincular(pantalla);

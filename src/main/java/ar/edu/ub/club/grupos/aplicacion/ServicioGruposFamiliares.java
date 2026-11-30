@@ -106,7 +106,7 @@ public class ServicioGruposFamiliares {
         origen.integrantesActivos();
         if (origen.esTitular(socio) && origen.tieneOtrosIntegrantesActivos(socio)) {
             throw new ErrorNegocio("El socio es titular de un grupo con otros integrantes activos: "
-                    + "primero designe otro titular con CU-08.");
+                    + "primero designe otro titular en Grupos familiares.");
         }
         origen.quitarIntegrante(socio);
         destino.agregarIntegrante(socio);
@@ -174,7 +174,7 @@ public class ServicioGruposFamiliares {
                     + "pertenece a él.");
         }
         if (grupo.esTitular(socio)) {
-            throw new ErrorNegocio("El socio es el titular del grupo: primero designe otro titular con CU-08.");
+            throw new ErrorNegocio("El socio es el titular del grupo: primero designe otro titular.");
         }
         grupo.quitarIntegrante(socio);
         GrupoFamiliar nuevo = crearGrupoUnipersonal(socio);

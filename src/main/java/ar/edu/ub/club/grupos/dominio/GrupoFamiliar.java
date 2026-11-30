@@ -105,7 +105,7 @@ public class GrupoFamiliar extends EntidadPersistente {
         }
         if (socio.equals(titular) && tieneOtrosIntegrantesActivos(socio)) {
             throw new ErrorNegocio("El socio es titular de un grupo con otros integrantes activos: "
-                    + "primero debe designarse otro titular (CU-08).");
+                    + "primero debe designarse otro titular del grupo.");
         }
         integrantes.remove(socio);
         if (integrantes.isEmpty()) {

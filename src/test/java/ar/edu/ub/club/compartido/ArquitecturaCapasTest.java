@@ -156,6 +156,35 @@ class ArquitecturaCapasTest {
     }
 
     /**
+     * Ningún literal de texto del código (mensajes, rótulos, ayudas) muestra códigos internos de casos de uso
+     * («CU-08»): el usuario no los conoce (decisión del usuario sobre P-35, MODELO §12.3). Revisa las líneas de código,
+     * no los comentarios ni el Javadoc.
+     *
+     * <p>Casos de uso: todos
+     * @throws IOException si no se pueden leer los fuentes
+     */
+    @Test
+    void ningunTextoVisibleMuestraCodigosDeCasoDeUso() throws IOException {
+        Pattern literalConCodigo = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*CU-\\d+(?:\\\\.|[^\"\\\\])*\"");
+        List<String> violaciones = new ArrayList<>();
+        try (Stream<Path> fuentes = Files.walk(RAIZ)) {
+            for (Path p : fuentes.filter(f -> f.toString().endsWith(".java")).toList()) {
+                List<String> lineas = leer(p).lines().toList();
+                for (int i = 0; i < lineas.size(); i++) {
+                    String codigo = lineas.get(i).strip();
+                    if (codigo.startsWith("*") || codigo.startsWith("/*") || codigo.startsWith("//")) {
+                        continue;
+                    }
+                    if (literalConCodigo.matcher(codigo).find()) {
+                        violaciones.add(relativa(p) + ":" + (i + 1));
+                    }
+                }
+            }
+        }
+        assertEquals(List.of(), violaciones);
+    }
+
+    /**
      * La búsqueda de ciclos detecta uno conocido (control de la propia prueba).
      *
      * <p>Casos de uso: ninguno (arquitectura)

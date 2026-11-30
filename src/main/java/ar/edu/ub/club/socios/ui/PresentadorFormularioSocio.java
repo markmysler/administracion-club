@@ -64,7 +64,7 @@ public class PresentadorFormularioSocio extends PresentadorBase<PantallaFormular
         if (idSocio == null) {
             List<OpcionSeleccion> opciones = opcionesDe(categorias.get(), null);
             if (opciones.isEmpty()) {
-                pantalla.mostrarError("Primero debe configurarse una categoría de socio activa (CU-06).");
+                pantalla.mostrarError("Primero debe configurarse una categoría de socio activa en Categorías.");
                 return;
             }
             pantalla.mostrarCategorias(opciones);
