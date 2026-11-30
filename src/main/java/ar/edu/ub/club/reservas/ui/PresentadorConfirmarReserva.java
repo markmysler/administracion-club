@@ -95,8 +95,8 @@ public class PresentadorConfirmarReserva extends PresentadorBase<PantallaConfirm
     /**
      * Arma la confirmación con los datos de la reserva registrada, con los textos de 07A: en la reserva online,
      * «Reserva confirmada para el 27/10/2026 de 18:00 a 19:00 en Pádel 1» (fecha, horario y cancha del turno
-     * confirmado, CU-27 paso 14); en la reserva manual, «Reserva registrada para Ruiz, Pedro» (apellido y nombre del
-     * socio de la reserva, CU-28 paso 20).
+     * confirmado, CU-27 paso 14); en la reserva manual, «Reserva registrada para Ruiz, Pedro el 27/10/2026 de 18:00 a
+     * 19:00 en Pádel 1» (apellido y nombre del socio y datos de la reserva, CU-28 paso 20; P-32 completado en 7.0).
      *
      * <p>Casos de uso: CU-27, CU-28
      * @param reserva reserva que devolvió la fachada
@@ -108,6 +108,8 @@ public class PresentadorConfirmarReserva extends PresentadorBase<PantallaConfirm
                     + FormatoUI.hora(turno.horaInicio()) + " a " + FormatoUI.hora(turno.horaFin()) + " en "
                     + turno.cancha();
         }
-        return "Reserva registrada para " + FilaReserva.nombreSocio(reserva == null ? null : reserva.getSocio());
+        return "Reserva registrada para " + FilaReserva.nombreSocio(reserva == null ? null : reserva.getSocio())
+                + " el " + FormatoUI.fecha(turno.fecha()) + " de " + FormatoUI.hora(turno.horaInicio()) + " a "
+                + FormatoUI.hora(turno.horaFin()) + " en " + turno.cancha();
     }
 }

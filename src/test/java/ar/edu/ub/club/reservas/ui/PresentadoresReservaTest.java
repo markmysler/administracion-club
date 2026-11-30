@@ -130,7 +130,7 @@ class PresentadoresReservaTest {
     }
 
     /**
-     * P-20 en una reserva manual confirma con el apellido y el nombre del socio de la reserva registrada.
+     * P-20 en una reserva manual confirma con el apellido y el nombre del socio y los datos de la reserva (P-32).
      *
      * <p>Casos de uso: CU-28
      */
@@ -150,7 +150,8 @@ class PresentadoresReservaTest {
         presentador.alAbrir(turno, 5L, "Ruiz, Pedro (30111222)");
         presentador.alConfirmar();
 
-        verify(pantalla).cerrarConExito("Reserva registrada para Ruiz, Pedro");
+        verify(pantalla).cerrarConExito("Reserva registrada para Ruiz, Pedro el " + FormatoUI.fecha(turno.fecha())
+                + " de 18:00 a 19:00 en Cancha 10");
     }
 
     /**

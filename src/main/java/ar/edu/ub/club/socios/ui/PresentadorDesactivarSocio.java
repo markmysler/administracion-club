@@ -1,6 +1,7 @@
 package ar.edu.ub.club.socios.ui;
 
 import ar.edu.ub.club.compartido.dominio.ResultadoBaja;
+import ar.edu.ub.club.compartido.excepciones.ConcurrenciaException;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.ui.FilaResumenReserva;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
@@ -95,6 +96,24 @@ public class PresentadorDesactivarSocio extends PresentadorBase<PantallaDesactiv
         if (error[0] != null && (idNuevoTitular != null || error[0].getCampo() == null)) {
             candidatosTitular = candidatosTitular.stream()
                     .filter(c -> !c.id().equals(idNuevoTitular)).toList();
+            consultarAfectadas();
+        }
+    }
+
+    /**
+     * Gancho de {@code PresentadorBase} ante {@code ConcurrenciaException} al confirmar (CU-03 FA7): muestra el
+     * mensaje común «Los datos cambiaron mientras los editaba. Se vuelven a cargar.» y repite el primer paso, que
+     * recarga las reservas afectadas y el selector de titular (o cierra el diálogo si el socio ya está inactivo).
+     *
+     * <p>Agregado en la versión 7.0 (02D_7.0 D-5): antes el mensaje prometía una recarga que no ocurría.
+     *
+     * <p>Casos de uso: CU-03
+     * @param ex excepción de concurrencia
+     */
+    @Override
+    protected void alConflicto(ConcurrenciaException ex) {
+        super.alConflicto(ex);
+        if (idSocio != null) {
             consultarAfectadas();
         }
     }

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import ar.edu.ub.club.compartido.dominio.ResultadoBaja;
 import ar.edu.ub.club.compartido.dominio.ResumenReserva;
+import ar.edu.ub.club.compartido.excepciones.ConcurrenciaException;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.ui.FilaResumenReserva;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
@@ -215,6 +216,29 @@ class PresentadorDesactivarSocioTest {
 
         presentador.alConfirmar(null);
         verify(servicio, times(1)).desactivarSocio(1L, null, false);
+        assertFalse(pantalla.cerrado);
+    }
+
+    /**
+     * Un conflicto de concurrencia al confirmar muestra el mensaje común y vuelve a cargar el primer paso
+     * (CU-03 FA7, 02D_7.0 D-5).
+     *
+     * <p>Casos de uso: CU-03
+     */
+    @Test
+    void conflictoAlConfirmarRecargaElPrimerPaso() {
+        ServicioSocios servicio = mock(ServicioSocios.class);
+        when(servicio.desactivarSocio(1L, null, false)).thenReturn(ResultadoBaja.pendiente(List.of()));
+        when(servicio.desactivarSocio(1L, 2L, true))
+                .thenThrow(new ConcurrenciaException("Socio", 1L));
+        PresentadorDesactivarSocio presentador = new PresentadorDesactivarSocio(servicio);
+        PantallaFalsa pantalla = new PantallaFalsa();
+        presentador.vincular(pantalla);
+        presentador.alAbrir(1L, "Pérez, Ana", "30111222", List.of(new OpcionSeleccion(2L, "Pérez, Beto")));
+
+        presentador.alConfirmar(2L);
+        verify(servicio, times(2)).desactivarSocio(1L, null, false);
+        assertEquals(List.of("Los datos cambiaron mientras los editaba. Se vuelven a cargar."), pantalla.errores);
         assertFalse(pantalla.cerrado);
     }
 }
