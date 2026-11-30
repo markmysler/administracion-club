@@ -25,6 +25,6 @@ public class MenuCuotas implements ProveedorOpcionesMenu {
      */
     @Override
     public List<OpcionMenu> opciones() {
-        return List.of(new OpcionMenu("Estado de cuenta", "estado-cuenta", Permiso.CONSULTAR_PERFIL_PROPIO, "Pagos", 79));
+        return List.of(new OpcionMenu("Estado de cuenta", "estado-cuenta", Permiso.CONSULTAR_PERFIL_PROPIO, "Pagos", 50));
     }
 }

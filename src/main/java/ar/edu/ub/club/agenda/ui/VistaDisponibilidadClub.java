@@ -9,6 +9,7 @@ import ar.edu.ub.club.compartido.ui.DisposicionPrincipal;
 import ar.edu.ub.club.compartido.ui.FilaResumenReserva;
 import ar.edu.ub.club.compartido.ui.FormatoUI;
 import ar.edu.ub.club.compartido.ui.FormularioEntidad;
+import ar.edu.ub.club.compartido.ui.SelectorHora;
 import ar.edu.ub.club.compartido.ui.TablaDatos;
 import ar.edu.ub.club.compartido.ui.VistaProtegida;
 import com.vaadin.flow.component.checkbox.CheckboxGroup;
@@ -16,7 +17,6 @@ import com.vaadin.flow.component.datepicker.DatePicker;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.textfield.TextField;
-import com.vaadin.flow.component.timepicker.TimePicker;
 import com.vaadin.flow.data.binder.Validator;
 import com.vaadin.flow.data.validator.StringLengthValidator;
 import com.vaadin.flow.router.PageTitle;
@@ -81,8 +81,8 @@ public class VistaDisponibilidadClub extends VistaProtegida implements PantallaD
         CheckboxGroup<DiaSemana> dias = new CheckboxGroup<>("Días de atención");
         dias.setItems(DiaSemana.values());
         dias.setItemLabelGenerator(VistaDisponibilidadClub::etiqueta);
-        TimePicker apertura = new TimePicker("Apertura");
-        TimePicker cierre = new TimePicker("Cierre");
+        SelectorHora apertura = new SelectorHora("Apertura");
+        SelectorHora cierre = new SelectorHora("Cierre");
         formularioHorario.vincular(dias, "diasAtencion",
                 List.of(Validator.<Set<DiaSemana>>from(v -> v != null && !v.isEmpty(), "Elija al menos un día de atención.")));
         formularioHorario.vincular(apertura, "horaApertura",

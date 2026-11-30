@@ -1,6 +1,7 @@
 package ar.edu.ub.club.reservas.ui;
 
 import ar.edu.ub.club.compartido.ui.PantallaBase;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -26,4 +27,14 @@ public interface PantallaMisReservas extends PantallaBase {
      * @param detalle detalle de la reserva
      */
     void mostrarDetalle(DetalleReserva detalle);
+
+    /**
+     * Precarga los filtros con los valores iniciales (estado «Vigentes» y fechas de hoy a hoy + 30 días).
+     *
+     * <p>Casos de uso: CU-29
+     * @param desde fecha inicial
+     * @param hasta fecha final
+     * @param estado estado de la reserva ({@code CONFIRMADA} = «Vigentes»; {@code null}: todas)
+     */
+    void mostrarFiltro(LocalDate desde, LocalDate hasta, String estado);
 }

@@ -24,6 +24,6 @@ public class MenuGrupos implements ProveedorOpcionesMenu {
      */
     @Override
     public List<OpcionMenu> opciones() {
-        return List.of(new OpcionMenu("Grupos familiares", "grupos", Permiso.GESTIONAR_GRUPOS, "Socios", 30));
+        return List.of(new OpcionMenu("Grupos familiares", "grupos", Permiso.GESTIONAR_GRUPOS, "Socios", 42));
     }
 }

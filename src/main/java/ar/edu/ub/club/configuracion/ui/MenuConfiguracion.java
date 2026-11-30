@@ -26,6 +26,6 @@ public class MenuConfiguracion implements ProveedorOpcionesMenu {
     @Override
     public List<OpcionMenu> opciones() {
         return List.of(new OpcionMenu("Configuración del club", "configuracion-club", Permiso.CONFIGURAR_CLUB,
-                "Administración", 92));
+                "Administración", 61));
     }
 }

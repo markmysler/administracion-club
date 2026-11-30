@@ -5,8 +5,6 @@ import ar.edu.ub.club.accesos.dominio.Usuario;
 import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
-import ar.edu.ub.club.grupos.dominio.GrupoFamiliar;
-import ar.edu.ub.club.socios.aplicacion.DatosSocio;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
@@ -29,6 +27,26 @@ public class Socio extends Usuario {
     private static final Set<Permiso> PERMISOS_SOCIO = EnumSet.of(Permiso.CONSULTAR_PERFIL_PROPIO,
             Permiso.CONSULTAR_DISPONIBILIDAD, Permiso.RESERVAR_ONLINE, Permiso.GESTIONAR_RESERVAS_PROPIAS,
             Permiso.PAGAR_CUOTA_ONLINE, Permiso.CONSULTAR_PAGOS_PROPIOS);
+
+    /** Nombre y apellido: de 1 a 60 letras, espacios, apóstrofos o guiones (07A, P-07). */
+    public static final String PATRON_NOMBRE = "^[\\p{L} '\\-]{1,60}$";
+
+    /** Teléfono opcional: hasta 30 dígitos, espacios, «+» o guiones (07A, P-07). */
+    public static final String PATRON_TELEFONO = "^[0-9 +\\-]{1,30}$";
+
+    /** Longitud máxima de la dirección (columna {@code socio.direccion}). */
+    public static final int LARGO_MAXIMO_DIRECCION = 150;
+
+    /** Mensaje de nombre o apellido inválido ({@code %s}: «nombre» o «apellido»). */
+    public static final String MENSAJE_NOMBRE =
+            "El %s solo admite letras, espacios, apóstrofo y guion (hasta 60 caracteres).";
+
+    /** Mensaje de teléfono inválido. */
+    public static final String MENSAJE_TELEFONO =
+            "El teléfono solo admite dígitos, espacios, «+» y guion (hasta 30 caracteres).";
+
+    /** Mensaje de dirección demasiado larga. */
+    public static final String MENSAJE_DIRECCION = "La dirección admite hasta 150 caracteres.";
 
     /** Documento. */
     private String dni;
@@ -54,8 +72,12 @@ public class Socio extends Usuario {
     /** Categoría vigente. */
     private CategoriaSocio categoria;
 
-    /** Grupo vigente. */
-    private GrupoFamiliar grupoFamiliar;
+    /**
+     * Identificador del grupo familiar vigente. Cambio 7.0 (MODELO §12, opción A, S1): el socio guarda solo el
+     * identificador y la asociación queda unidireccional {@code GrupoFamiliar → Socio}; el grupo de un socio se
+     * obtiene con el objeto consulta {@code GrupoVigenteDeSocio}. Así el dominio de socios no depende del de grupos.
+     */
+    private Long idGrupoFamiliar;
 
     /**
      * Crea el socio del alta (CU-01) como cuenta activa de tipo Socio (CU-16) con la clave ya codificada; el
@@ -147,16 +169,17 @@ public class Socio extends Usuario {
     }
 
     /**
-     * Asigna el grupo familiar vigente del socio. Lo llama {@code GrupoFamiliar.agregarIntegrante} para que la
-     * asociación quede navegable en ambos sentidos y {@code BrokerSocio} guarde {@code socio.grupo_familiar_id}.
+     * Asigna el identificador del grupo familiar vigente del socio, que {@code BrokerSocio} guarda en
+     * {@code socio.grupo_familiar_id}. Lo llaman {@code GrupoFamiliar.agregarIntegrante} y, en el alta de un grupo
+     * nuevo (cuando el grupo todavía no tenía identificador), {@code BrokerGrupoFamiliar.guardarPartes}.
      *
-     * <p>Agregado en la implementación: el diseño no tenía un modo de cambiar el grupo del socio fuera del broker.
+     * <p>Cambio 7.0: recibe el identificador y no el {@code GrupoFamiliar} (opción A, S1).
      *
      * <p>Casos de uso: CU-01, CU-07, CU-09
-     * @param grupo nuevo grupo vigente
+     * @param idGrupo identificador del nuevo grupo vigente
      */
-    public void asignarGrupoFamiliar(GrupoFamiliar grupo) {
-        this.grupoFamiliar = grupo;
+    public void asignarGrupoFamiliar(Long idGrupo) {
+        this.idGrupoFamiliar = idGrupo;
     }
 
     /**
@@ -197,16 +220,17 @@ public class Socio extends Usuario {
     }
 
     /**
-     * Entrega la categoría y el grupo familiar resueltos por {@code BrokerSocio.cargarAsociaciones} con
-     * {@code fachada().get(...)} (estereotipo «persistencia»).
+     * Entrega la categoría resuelta por {@code BrokerSocio.cargarAsociaciones} con {@code fachada().get(...)} y el
+     * identificador del grupo familiar leído de la fila (estereotipo «persistencia»; cambio 7.0: el grupo ya no se
+     * materializa).
      *
      * <p>Casos de uso: todos
      * @param categoria categoría vigente
-     * @param grupoFamiliar grupo vigente
+     * @param idGrupoFamiliar identificador del grupo vigente
      */
-    public void restaurarAsociaciones(CategoriaSocio categoria, GrupoFamiliar grupoFamiliar) {
+    public void restaurarAsociaciones(CategoriaSocio categoria, Long idGrupoFamiliar) {
         this.categoria = categoria;
-        this.grupoFamiliar = grupoFamiliar;
+        this.idGrupoFamiliar = idGrupoFamiliar;
     }
 
     /**
@@ -215,8 +239,10 @@ public class Socio extends Usuario {
      *
      * <p>Casos de uso: CU-01, CU-02
      * @param datos datos personales
-     * @throws ErrorNegocio si falta un dato obligatorio, el DNI no tiene 7 u 8 dígitos o la fecha de nacimiento
-     *     no es anterior al alta
+     * @throws ErrorNegocio si falta un dato obligatorio, el DNI no tiene 7 u 8 dígitos, el nombre o el apellido
+     *     tienen caracteres que no son letras, espacios, apóstrofos o guiones o más de 60, el teléfono tiene
+     *     caracteres que no son dígitos, espacios, «+» o guiones o más de 30, la dirección supera los 150
+     *     caracteres o la fecha de nacimiento no es anterior al alta
      */
     private void aplicarDatos(DatosSocio datos) {
         String nuevoDni = datos.getDni() == null ? null : datos.getDni().trim();
@@ -226,8 +252,22 @@ public class Socio extends Usuario {
         if (datos.getNombre() == null || datos.getNombre().isBlank()) {
             throw new ErrorNegocio("nombre", "El nombre es obligatorio.");
         }
+        if (!datos.getNombre().trim().matches(PATRON_NOMBRE)) {
+            throw new ErrorNegocio("nombre", MENSAJE_NOMBRE.formatted("nombre"));
+        }
         if (datos.getApellido() == null || datos.getApellido().isBlank()) {
             throw new ErrorNegocio("apellido", "El apellido es obligatorio.");
+        }
+        if (!datos.getApellido().trim().matches(PATRON_NOMBRE)) {
+            throw new ErrorNegocio("apellido", MENSAJE_NOMBRE.formatted("apellido"));
+        }
+        String nuevoTelefono = vacioANulo(datos.getTelefono());
+        if (nuevoTelefono != null && !nuevoTelefono.matches(PATRON_TELEFONO)) {
+            throw new ErrorNegocio("telefono", MENSAJE_TELEFONO);
+        }
+        String nuevaDireccion = vacioANulo(datos.getDireccion());
+        if (nuevaDireccion != null && nuevaDireccion.length() > LARGO_MAXIMO_DIRECCION) {
+            throw new ErrorNegocio("direccion", MENSAJE_DIRECCION);
         }
         if (datos.getFechaNacimiento() == null || !datos.getFechaNacimiento().isBefore(fechaAlta)) {
             throw new ErrorNegocio("fechaNacimiento", "La fecha de nacimiento debe ser anterior a la fecha de alta.");
@@ -236,8 +276,8 @@ public class Socio extends Usuario {
         this.nombre = datos.getNombre().trim();
         this.apellido = datos.getApellido().trim();
         this.fechaNacimiento = datos.getFechaNacimiento();
-        this.telefono = vacioANulo(datos.getTelefono());
-        this.direccion = vacioANulo(datos.getDireccion());
+        this.telefono = nuevoTelefono;
+        this.direccion = nuevaDireccion;
     }
 
     /**
@@ -332,12 +372,12 @@ public class Socio extends Usuario {
     }
 
     /**
-     * Devuelve {@code grupoFamiliar}: Grupo vigente.
+     * Devuelve {@code idGrupoFamiliar}: identificador del grupo vigente (cambio 7.0: antes {@code getGrupoFamiliar}).
      *
      * <p>Casos de uso: todos
      * @return el valor del atributo
      */
-    public GrupoFamiliar getGrupoFamiliar() {
-        return grupoFamiliar;
+    public Long getIdGrupoFamiliar() {
+        return idGrupoFamiliar;
     }
 }

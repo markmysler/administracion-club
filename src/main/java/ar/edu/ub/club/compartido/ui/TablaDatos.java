@@ -9,6 +9,7 @@ import com.vaadin.flow.data.provider.CallbackDataProvider;
 import com.vaadin.flow.function.ValueProvider;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Componente común de tabla sobre {@code Grid} de Vaadin: muestra modelos de vista (records), con columnas
@@ -66,9 +67,26 @@ public class TablaDatos<T> extends Composite<Grid<T>> {
      * @param accion acción con la fila (llama al presentador)
      */
     public void agregarColumnaAccion(String texto, Consumer<T> accion) {
+        agregarColumnaAccion(texto, accion, fila -> true);
+    }
+
+    /**
+     * Agrega una columna con un botón de acción que solo se muestra en las filas que cumplen la condición (por
+     * ejemplo, «Desactivar» solo en las filas activas, como piden los controles del 07A). En las demás filas la
+     * celda queda vacía.
+     *
+     * <p>Agregado en la versión 7.0.
+     *
+     * <p>Casos de uso: todos
+     * @param texto texto del botón
+     * @param accion acción con la fila (llama al presentador)
+     * @param visible condición que debe cumplir la fila para mostrar el botón
+     */
+    public void agregarColumnaAccion(String texto, Consumer<T> accion, Predicate<T> visible) {
         grilla.addComponentColumn(fila -> {
             Button boton = new Button(texto, e -> accion.accept(fila));
             boton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
+            boton.setVisible(visible.test(fila));
             return boton;
         }).setAutoWidth(true);
     }

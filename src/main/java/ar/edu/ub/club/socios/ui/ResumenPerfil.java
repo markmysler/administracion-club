@@ -30,13 +30,17 @@ import java.util.List;
  * @param esTitular si el socio es el titular del grupo
  * @param integrantes integrantes del grupo
  * @param cuotaVigente última cuota emitida o {@code null} («Sin cuotas emitidas», CU-05 FA1)
- * @param proximasReservas reservas futuras confirmadas
+ * @param proximasReservas reservas futuras confirmadas (hasta 5, las más próximas)
  */
 public record ResumenPerfil(Long idSocio, String dni, String nombre, String apellido, LocalDate fechaNacimiento, String telefono, String direccion, String email, String categoria, Long idGrupo, boolean esTitular, List<FilaIntegrante> integrantes, FilaCuota cuotaVigente, List<FilaResumenReserva> proximasReservas) {
 
+    /** Cantidad máxima de próximas reservas que muestra el inicio P-05 (07A: «hasta 5»). */
+    public static final int MAXIMO_PROXIMAS_RESERVAS = 5;
+
     /**
      * Construye el modelo desde el perfil que devuelve {@code ServicioSocios.consultarPerfilPropio}. La cuota se
-     * muestra sin la acción de pago online: el pago se inicia desde el estado de cuenta (P-25).
+     * muestra sin la acción de pago online: el pago se inicia desde el estado de cuenta (P-25). Conserva las
+     * primeras {@link #MAXIMO_PROXIMAS_RESERVAS} reservas futuras en orden de fecha y hora (07A, P-05).
      *
      * <p>Casos de uso: CU-05
      * @param perfil perfil del socio
@@ -49,7 +53,9 @@ public record ResumenPerfil(Long idSocio, String dni, String nombre, String apel
                 .map(s -> FilaIntegrante.desde(s, grupo.getTitular())).toList();
         FilaCuota cuota = perfil.getCuotaVigente() == null ? null : FilaCuota.desde(perfil.getCuotaVigente(), false);
         List<FilaResumenReserva> reservas = perfil.getProximasReservas().stream().map(FilaResumenReserva::desde)
-                .toList();
+                .sorted(java.util.Comparator.comparing(FilaResumenReserva::fecha)
+                        .thenComparing(FilaResumenReserva::horaInicio))
+                .limit(MAXIMO_PROXIMAS_RESERVAS).toList();
         return new ResumenPerfil(socio.getId(), socio.getDni(), socio.getNombre(), socio.getApellido(),
                 socio.getFechaNacimiento(), socio.getTelefono(), socio.getDireccion(), socio.getEmail(),
                 socio.getCategoria().getNombre(), grupo.getId(), grupo.esTitular(socio), integrantes, cuota, reservas);

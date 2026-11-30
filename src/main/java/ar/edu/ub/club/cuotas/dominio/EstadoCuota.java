@@ -1,7 +1,6 @@
 package ar.edu.ub.club.cuotas.dominio;
 
 import ar.edu.ub.club.compartido.excepciones.TransicionInvalidaException;
-import ar.edu.ub.club.pagos.dominio.Pago;
 import java.time.LocalDate;
 
 /**
@@ -23,10 +22,9 @@ public abstract class EstadoCuota {
      *
      * <p>Casos de uso: CU-35, CU-36; tareas programadas: emisión mensual de cuotas (aplicación del saldo a favor)
      * @param cuota Contexto del patrón State (entrada-salida).
-     * @param pago Pago aprobado que cancela la cuota.
      * @throws TransicionInvalidaException si el estado actual no admite el pago
      */
-    public void registrarPagoAprobado(Cuota cuota, Pago pago) {
+    public void registrarPagoAprobado(Cuota cuota) {
         throw new TransicionInvalidaException("La cuota del período " + cuota.getPeriodo()
                 + " no admite registrar un pago en estado " + codigo() + ".");
     }

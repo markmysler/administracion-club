@@ -73,6 +73,15 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
     /** Grilla de turnos. */
     private final TablaDatos<FilaTurno> turnos = new TablaDatos<>(FilaTurno.class);
 
+    /** Botón «Consultar» (se deshabilita sin deportes activos). */
+    private final Button consultar = new Button("Consultar");
+
+    /** Mensaje que reemplaza la grilla sin deportes activos. */
+    private final Paragraph sinDeportes = new Paragraph();
+
+    /** Indica que la vista está cargando los filtros (no avisa el cambio de deporte al presentador). */
+    private boolean cargandoFiltros;
+
     /**
      * Arma la vista y vincula el presentador.
      *
@@ -87,13 +96,20 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
         presentador.vincular(this);
 
         deporte.setItemLabelGenerator(OpcionSeleccion::texto);
-        deporte.setClearButtonVisible(true);
-        deporte.addValueChangeListener(e -> presentador.alCambiarDeporte(e.getValue() == null ? null : e.getValue().id()));
+        deporte.setRequiredIndicatorVisible(true);
+        deporte.addValueChangeListener(e -> {
+            if (!cargandoFiltros) {
+                presentador.alCambiarDeporte(e.getValue() == null ? null : e.getValue().id());
+            }
+        });
         cancha.setItemLabelGenerator(OpcionSeleccion::texto);
         cancha.setClearButtonVisible(true);
+        cancha.setPlaceholder("Todas");
         fecha.setLocale(FormatoUI.ES_AR);
-        Button consultar = new Button("Consultar", e -> presentador.alConsultar(filtro()));
+        fecha.setRequiredIndicatorVisible(true);
+        consultar.addClickListener(e -> presentador.alConsultar(filtro()));
         consultar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        sinDeportes.setVisible(false);
         HorizontalLayout filtros = new HorizontalLayout(deporte, cancha, fecha, consultar);
         filtros.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.BASELINE);
         filtros.setWrap(true);
@@ -103,6 +119,8 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
             criterio.setTexto(textoSocio.getValue());
             presentador.alBuscarSocio(criterio);
         });
+        textoSocio.setMinLength(2);
+        textoSocio.setMaxLength(60);
         HorizontalLayout busqueda = new HorizontalLayout(textoSocio, buscar);
         busqueda.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.BASELINE);
         socios.agregarColumna("DNI", FilaSocio::dni);
@@ -120,11 +138,11 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
         turnos.agregarColumna("Fecha", f -> FormatoUI.fecha(f.fecha()));
         turnos.agregarColumna("Inicio", f -> FormatoUI.hora(f.horaInicio()));
         turnos.agregarColumna("Fin", f -> FormatoUI.hora(f.horaFin()));
-        turnos.agregarColumna("Estado", FilaTurno::estado);
+        turnos.agregarColumna("Estado", FilaTurno::estadoTexto);
         turnos.agregarColumna("Ocupado por", f -> f.ocupadoPor() == null ? "" : f.ocupadoPor());
-        turnos.agregarColumnaAccion("Reservar", presentador::alElegirTurno);
+        turnos.agregarColumnaAccion("Reservar", presentador::alElegirTurno, f -> "LIBRE".equals(f.estado()));
 
-        getContent().add(new H2("Turnos disponibles"), seccionSocio, filtros, turnos);
+        getContent().add(new H2("Turnos disponibles"), seccionSocio, filtros, sinDeportes, turnos);
     }
 
     /**
@@ -151,16 +169,74 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
     }
 
     /**
-     * Muestra los filtros de deporte y cancha.
+     * Muestra los filtros de deporte y cancha y elige el primer deporte sin avisar al presentador (las canchas
+     * recibidas ya son las de ese deporte).
      *
      * <p>Casos de uso: CU-26
      * @param deportes deportes activos
-     * @param canchas canchas
+     * @param canchas canchas del primer deporte
      */
     @Override
     public void mostrarFiltros(List<OpcionSeleccion> deportes, List<OpcionSeleccion> canchas) {
-        deporte.setItems(deportes);
-        cancha.setItems(canchas);
+        cargandoFiltros = true;
+        try {
+            deporte.setItems(deportes);
+            deporte.setValue(deportes.isEmpty() ? null : deportes.get(0));
+            cancha.setItems(canchas);
+        } finally {
+            cargandoFiltros = false;
+        }
+        habilitarFiltros(true);
+        sinDeportes.setVisible(false);
+        turnos.setVisible(true);
+    }
+
+    /**
+     * Deshabilita los filtros y «Consultar» y reemplaza la grilla por el mensaje (flujo Sin deportes activos).
+     *
+     * <p>Casos de uso: CU-26
+     * @param mensaje texto que reemplaza la grilla
+     */
+    @Override
+    public void mostrarSinDeportes(String mensaje) {
+        habilitarFiltros(false);
+        turnos.setVisible(false);
+        sinDeportes.setText(mensaje);
+        sinDeportes.setVisible(true);
+    }
+
+    /**
+     * Marca el campo indicado: el texto de búsqueda del socio ({@code texto}) o el deporte ({@code idDeporte}); otro
+     * campo se informa como error general.
+     *
+     * <p>Casos de uso: CU-26, CU-28
+     * @param campo nombre del campo
+     * @param mensaje mensaje a mostrar
+     */
+    @Override
+    public void marcarCampo(String campo, String mensaje) {
+        if ("texto".equals(campo)) {
+            textoSocio.setErrorMessage(mensaje);
+            textoSocio.setInvalid(true);
+        } else if ("idDeporte".equals(campo)) {
+            deporte.setErrorMessage(mensaje);
+            deporte.setInvalid(true);
+        } else {
+            super.marcarCampo(campo, mensaje);
+        }
+    }
+
+    /**
+     * Habilita o deshabilita los filtros y el botón «Consultar».
+     *
+     * <p>Casos de uso: CU-26
+     * @param habilitados true para habilitarlos
+     */
+    private void habilitarFiltros(boolean habilitados) {
+        deporte.setEnabled(habilitados);
+        cancha.setEnabled(habilitados);
+        fecha.setEnabled(habilitados);
+        consultar.setEnabled(habilitados);
     }
 
     /**
@@ -176,7 +252,7 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
     }
 
     /**
-     * Acota el calendario y propone la primera fecha consultable.
+     * Acota el calendario y propone la primera fecha consultable (hoy) si no hay una fecha dentro del rango.
      *
      * <p>Casos de uso: CU-26
      * @param desde primera fecha
@@ -186,7 +262,8 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
     public void mostrarRangoCalendario(LocalDate desde, LocalDate hasta) {
         fecha.setMin(desde);
         fecha.setMax(hasta);
-        if (fecha.getValue() == null) {
+        LocalDate actual = fecha.getValue();
+        if (actual == null || actual.isBefore(desde) || actual.isAfter(hasta)) {
             fecha.setValue(desde);
         }
     }
@@ -218,7 +295,8 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
      *
      * <p>Casos de uso: CU-28
      * @param fila socio elegido
-     * @param cuotaGrupo cuota más reciente del grupo o {@code null}
+     * @param cuotaGrupo cuota vencida más reciente del grupo si tiene alguna o, si no, la más reciente;
+     *                   {@code null} si no hay cuotas
      */
     @Override
     public void mostrarSocioElegido(FilaSocio fila, FilaCuota cuotaGrupo) {
@@ -240,16 +318,19 @@ public class VistaDisponibilidadCanchas extends VistaProtegida implements Pantal
     }
 
     /**
-     * Crea y abre el diálogo P-20; al resolverse muestra la confirmación y al cerrarse recarga la grilla.
+     * Crea y abre el diálogo P-20; al resolverse muestra la confirmación con los datos de la reserva que armó el
+     * presentador de P-20 ({@code DialogoConfirmarReserva.getConfirmacion()}, CU-27 paso 14, CU-28 paso 20) y al
+     * cerrarse recarga la grilla.
      *
      * <p>Casos de uso: CU-27, CU-28
      * @param turno turno elegido
      * @param idSocio socio elegido o {@code null}
+     * @param socio texto del socio elegido o {@code null}
      */
     @Override
-    public void abrirConfirmacion(FilaTurno turno, Long idSocio) {
-        DialogoConfirmarReserva dialogo = new DialogoConfirmarReserva(presentadorConfirmar, turno, idSocio);
-        dialogo.addListener(DialogoResueltoEvento.class, e -> mostrarMensaje("La reserva quedó confirmada."));
+    public void abrirConfirmacion(FilaTurno turno, Long idSocio, String socio) {
+        DialogoConfirmarReserva dialogo = new DialogoConfirmarReserva(presentadorConfirmar, turno, idSocio, socio);
+        dialogo.addListener(DialogoResueltoEvento.class, e -> mostrarMensaje(dialogo.getConfirmacion()));
         dialogo.alCerrar(() -> presentador.alConsultar(filtro()));
         dialogo.abrir();
     }

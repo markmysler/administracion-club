@@ -1,19 +1,23 @@
 package ar.edu.ub.club.socios.ui;
 
+import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
 import ar.edu.ub.club.grupos.ui.FilaIntegrante;
+import ar.edu.ub.club.pagos.aplicacion.FiltroPagos;
+import ar.edu.ub.club.pagos.aplicacion.ServicioPagos;
+import ar.edu.ub.club.socios.aplicacion.FichaSocio;
 import ar.edu.ub.club.socios.aplicacion.ServicioSocios;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
 import java.util.List;
 
 /**
- * Presentador de P-08 (ficha del socio con su grupo, cuotas y reservas futuras; acciones modificar, modificar
- * acceso, ver grupo, asociar a otro grupo y desactivar).
+ * Presentador de P-08 (ficha del socio con su grupo, cuotas, pagos del grupo y reservas futuras; acciones
+ * modificar, modificar acceso, ver grupo, asociar a otro grupo y desactivar).
  *
- * <p>Presentador del patrón MVP (Vista Pasiva): no usa tipos de Vaadin; llama a la fachada dentro de
- * {@code consultar(...)} y convierte con {@code DetalleSocio.desde(ficha)}. Calcula los candidatos a titular que
+ * <p>Presentador del patrón MVP (Vista Pasiva): no usa tipos de Vaadin; llama a las fachadas dentro de
+ * {@code consultar(...)} y convierte con {@code DetalleSocio.desde(ficha, pagos)}. Calcula los candidatos a titular que
  * recibe el diálogo de baja (P-09): los integrantes activos distintos del socio cuando el socio es el titular.
  *
  * <p>Casos de uso: CU-02, CU-03, CU-04, CU-07, CU-15
@@ -24,6 +28,12 @@ public class PresentadorFichaSocio extends PresentadorBase<PantallaFichaSocio> {
 
     /** Fachada de socios. */
     private final ServicioSocios servicioSocios;
+
+    /** Fachada de pagos (pagos del grupo de la ficha). */
+    private final ServicioPagos servicioPagos;
+
+    /** Cuenta de la sesión (alcance de la consulta de pagos). */
+    private final UsuarioActual usuarioActual;
 
     /** Socio de la ficha. */
     private Long idSocio;
@@ -42,21 +52,33 @@ public class PresentadorFichaSocio extends PresentadorBase<PantallaFichaSocio> {
      *
      * <p>Casos de uso: ninguno (configuración)
      * @param servicioSocios fachada de socios
+     * @param servicioPagos fachada de pagos (pagos del grupo, CU-04 paso 8)
+     * @param usuarioActual cuenta de la sesión
      */
-    public PresentadorFichaSocio(ServicioSocios servicioSocios) {
+    public PresentadorFichaSocio(ServicioSocios servicioSocios, ServicioPagos servicioPagos, UsuarioActual usuarioActual) {
         this.servicioSocios = servicioSocios;
+        this.servicioPagos = servicioPagos;
+        this.usuarioActual = usuarioActual;
     }
 
     /**
-     * {@code ServicioSocios.consultarSocio(idSocio)} → {@code DetalleSocio.desde(ficha)} → {@code mostrarFicha}.
-     * Si el socio no existe {@code PresentadorBase} muestra «El elemento ya no existe.» (CU-04 FA2).
+     * {@code ServicioSocios.consultarSocio(idSocio)} y los pagos del grupo de la ficha con
+     * {@code ServicioPagos.consultarPagos(usuarioActual.obtener(), filtro)} (filtro solo por {@code idGrupo}; el
+     * administrador tiene CONSULTAR_PAGOS_CLUB, CU-04 paso 8) → {@code DetalleSocio.desde(ficha, pagos)} →
+     * {@code mostrarFicha}. Si el socio no existe {@code PresentadorBase} muestra «El elemento ya no existe.»
+     * (CU-04 FA2).
      *
      * <p>Casos de uso: CU-03, CU-04
      * @param idSocio socio
      */
     public void cargar(Long idSocio) {
         this.idSocio = idSocio;
-        consultar(() -> DetalleSocio.desde(servicioSocios.consultarSocio(idSocio))).ifPresent(d -> {
+        consultar(() -> {
+            FichaSocio ficha = servicioSocios.consultarSocio(idSocio);
+            FiltroPagos filtro = new FiltroPagos();
+            filtro.setIdGrupo(ficha.getGrupo().getId());
+            return DetalleSocio.desde(ficha, servicioPagos.consultarPagos(usuarioActual.obtener(), filtro));
+        }).ifPresent(d -> {
             this.detalle = d;
             this.idGrupo = d.idGrupo();
             this.candidatosTitular = candidatos(d);

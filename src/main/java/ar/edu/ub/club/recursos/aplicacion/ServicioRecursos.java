@@ -4,7 +4,7 @@ import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.accesos.dominio.Usuario;
 import ar.edu.ub.club.auditoria.aplicacion.ServicioAuditoria;
 import ar.edu.ub.club.compartido.dominio.ConsultaReservasFuturas;
-import ar.edu.ub.club.compartido.dominio.RelojSistema;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.dominio.ResultadoBaja;
 import ar.edu.ub.club.compartido.dominio.ResumenReserva;
 import ar.edu.ub.club.compartido.excepciones.ConfirmacionRequeridaException;
@@ -67,6 +67,9 @@ public class ServicioRecursos {
     /** Cuenta de la sesión vigente. */
     private final UsuarioActual usuarioActual;
 
+    /** Fecha y hora actual del club (momento de las bajas). */
+    private final Reloj reloj;
+
     /**
      * Crea la fachada con sus colaboradores (inyección por constructor de Spring).
      *
@@ -77,16 +80,18 @@ public class ServicioRecursos {
      * @param servicioAuditoria auditoría (RNF-12)
      * @param controlAcceso verificación de permisos (RNF-04)
      * @param usuarioActual cuenta de la sesión
+     * @param reloj fecha y hora actual del club
      */
     public ServicioRecursos(FachadaPersistencia fachadaPersistencia, ConsultaReservasFuturas consultaReservasFuturas,
                             ApplicationEventPublisher publicadorEventos, ServicioAuditoria servicioAuditoria,
-                            ControlAcceso controlAcceso, UsuarioActual usuarioActual) {
+                            ControlAcceso controlAcceso, UsuarioActual usuarioActual, Reloj reloj) {
         this.fachadaPersistencia = fachadaPersistencia;
         this.consultaReservasFuturas = consultaReservasFuturas;
         this.publicadorEventos = publicadorEventos;
         this.servicioAuditoria = servicioAuditoria;
         this.controlAcceso = controlAcceso;
         this.usuarioActual = usuarioActual;
+        this.reloj = reloj;
     }
 
     /**
@@ -102,19 +107,22 @@ public class ServicioRecursos {
     }
 
     /**
-     * Crea un deporte activo con nombre único (sec_cu18): verifica el permiso, {@code contar(DeportePorNombre(nombre,
-     * null))} (paso 5; si hay otro, FA3), crea el deporte (paso 6), lo guarda y audita (paso 7).
+     * Crea un deporte activo con nombre único (sec_cu18): verifica el permiso, valida el nombre (obligatorio, hasta 40
+     * caracteres) y la descripción (hasta 200) con {@code Deporte.validarDatos} (FA2), {@code
+     * contar(DeportePorNombre(nombre, null))} (paso 5; si hay otro, FA3), crea el deporte (paso 6), lo guarda y audita (paso 7).
      *
      * <p>Permiso: {@code GESTIONAR_RECURSOS}.
      *
      * <p>Casos de uso: CU-18
      * @param datos Nombre y descripción.
      * @return {@code Deporte}.
-     * @throws ErrorNegocio con campo {@code nombre} si el nombre falta, es largo o ya existe (FA2, FA3)
+     * @throws ErrorNegocio con campo {@code nombre} si el nombre falta, es largo o ya existe, o con campo {@code
+     *     descripcion} si la descripción es larga (FA2, FA3)
      */
     public Deporte registrarDeporte(DatosDeporte datos) {
         Usuario usuario = usuarioActual.obtener();
         controlAcceso.verificar(usuario, Permiso.GESTIONAR_RECURSOS);
+        Deporte.validarDatos(datos.getNombre(), datos.getDescripcion());
         if (fachadaPersistencia.contar(new DeportePorNombre(datos.getNombre(), null)) > 0) {
             throw new ErrorNegocio("nombre", "Ya existe un deporte con ese nombre.");
         }
@@ -125,7 +133,8 @@ public class ServicioRecursos {
     }
 
     /**
-     * Verifica {@code fachadaPersistencia.contar(DeportePorNombre(nombre, id)) &gt; 0}; {@code
+     * Valida el nombre (obligatorio, hasta 40 caracteres) y la descripción (hasta 200) con {@code
+     * Deporte.validarDatos} (FA3); verifica {@code fachadaPersistencia.contar(DeportePorNombre(nombre, id)) &gt; 0}; {@code
      * deporte.modificar(nombre, descripcion)}; con {@code activo = true} invoca {@code activar()}. Audita.
      *
      * <p>Permiso: {@code GESTIONAR_RECURSOS}.
@@ -134,11 +143,13 @@ public class ServicioRecursos {
      * @param id Deporte.
      * @param datos Datos modificados.
      * @return {@code Deporte}.
-     * @throws ErrorNegocio con campo {@code nombre} si el nombre es inválido o lo usa otro deporte (FA3, FA4)
+     * @throws ErrorNegocio con campo {@code nombre} si el nombre es inválido o lo usa otro deporte, o con campo
+     *     {@code descripcion} si la descripción es larga (FA3, FA4)
      */
     public Deporte modificarDeporte(Long id, DatosDeporte datos) {
         Usuario usuario = usuarioActual.obtener();
         controlAcceso.verificar(usuario, Permiso.GESTIONAR_RECURSOS);
+        Deporte.validarDatos(datos.getNombre(), datos.getDescripcion());
         Deporte deporte = fachadaPersistencia.get(id, Deporte.class);
         if (fachadaPersistencia.contar(new DeportePorNombre(datos.getNombre(), id)) > 0) {
             throw new ErrorNegocio("nombre", "Ya existe otro deporte con ese nombre.");
@@ -319,13 +330,13 @@ public class ServicioRecursos {
     }
 
     /**
-     * Momento de la baja en la hora local del club (la fachada no tiene {@code Reloj} en el diseño; ver notas).
+     * Momento de la baja en la hora local del club ({@code reloj.ahora()}).
      *
      * <p>Casos de uso: CU-20, CU-23
      * @return fecha y hora actual
      */
-    private static LocalDateTime ahora() {
-        return LocalDateTime.now(RelojSistema.ZONA_CLUB);
+    private LocalDateTime ahora() {
+        return reloj.ahora();
     }
 
     /**

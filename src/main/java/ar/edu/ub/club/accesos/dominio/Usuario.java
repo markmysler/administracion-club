@@ -31,6 +31,16 @@ public abstract class Usuario extends EntidadPersistente implements Autorizable 
     /** PoliticaBloqueo: duración del bloqueo temporal (RN-02). */
     public static final Duration DURACION_BLOQUEO = Duration.ofMinutes(15);
 
+    /**
+     * Formato del nombre de usuario de una cuenta nueva: de 4 a 50 letras, dígitos, puntos o guiones (07A, P-07 en
+     * CU-01 y P-14 en CU-14).
+     */
+    public static final String PATRON_USERNAME = "^[\\p{L}0-9.\\-]{4,50}$";
+
+    /** Mensaje del nombre de usuario que no cumple {@link #PATRON_USERNAME}. */
+    public static final String MENSAJE_USERNAME =
+            "El nombre de usuario debe tener de 4 a 50 caracteres: letras, dígitos, punto y guion.";
+
     /** Nombre de usuario. */
     private String username;
 

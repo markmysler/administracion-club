@@ -56,6 +56,17 @@ public class ReporteCuotasDeudores extends Reporte {
     }
 
     /**
+     * Tipo del reporte: cuotas y deudores.
+     *
+     * <p>Casos de uso: CU-39
+     * @return {@code TipoReporte.CUOTAS_DEUDORES}
+     */
+    @Override
+    public TipoReporte tipo() {
+        return TipoReporte.CUOTAS_DEUDORES;
+    }
+
+    /**
      * Paso 5 de CU-39: {@code consultas.cuotasYDeudores(filtro)}: una fila por grupo con cuotas emitidas en el período.
      *
      * <p>Casos de uso: CU-39

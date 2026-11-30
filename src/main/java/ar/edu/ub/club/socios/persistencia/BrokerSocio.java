@@ -4,7 +4,6 @@ import ar.edu.ub.club.accesos.dominio.EstadoCuenta;
 import ar.edu.ub.club.accesos.persistencia.BrokerUsuario;
 import ar.edu.ub.club.compartido.persistencia.FilaResultado;
 import ar.edu.ub.club.compartido.persistencia.ProveedorConexiones;
-import ar.edu.ub.club.grupos.dominio.GrupoFamiliar;
 import ar.edu.ub.club.socios.dominio.CategoriaSocio;
 import ar.edu.ub.club.socios.dominio.Socio;
 import java.util.Collections;
@@ -61,8 +60,7 @@ public class BrokerSocio extends BrokerUsuario<Socio> {
             return;
         }
         CategoriaSocio categoria = fachada().get(claves[0], CategoriaSocio.class);
-        GrupoFamiliar grupo = fachada().get(claves[1], GrupoFamiliar.class);
-        s.restaurarAsociaciones(categoria, grupo);
+        s.restaurarAsociaciones(categoria, claves[1]);
     }
 
     /**
@@ -95,7 +93,7 @@ public class BrokerSocio extends BrokerUsuario<Socio> {
         valores.put("direccion", objeto.getDireccion());
         valores.put("fecha_alta", objeto.getFechaAlta());
         valores.put("categoria_id", objeto.getCategoria());
-        valores.put("grupo_familiar_id", objeto.getGrupoFamiliar());
+        valores.put("grupo_familiar_id", objeto.getIdGrupoFamiliar());
         return valores;
     }
 

@@ -2,6 +2,7 @@ package ar.edu.ub.club.pagos.ui;
 
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
+import ar.edu.ub.club.pagos.aplicacion.ServicioPagos;
 import ar.edu.ub.club.pagos.integracion.IntencionSimulada;
 import ar.edu.ub.club.pagos.integracion.PasarelaSimuladaAdapter;
 import com.vaadin.flow.spring.annotation.SpringComponent;
@@ -22,17 +23,35 @@ public class PresentadorSimuladorPasarela extends PresentadorBase<PantallaSimula
     /** Adaptador de la pasarela simulada. */
     private final PasarelaSimuladaAdapter pasarelaSimulada;
 
+    /** Fachada de pagos (modo de la pasarela, versión 7.0). */
+    private final ServicioPagos servicioPagos;
+
     /** Preferencia que se está mostrando. */
     private String idPreferencia;
 
     /**
-     * Crea el presentador con el adaptador simulado.
+     * Crea el presentador con el adaptador simulado y la fachada de pagos.
      *
      * <p>Casos de uso: CU-35
      * @param pasarelaSimulada adaptador de la pasarela simulada
+     * @param servicioPagos fachada de pagos (consulta del modo)
      */
-    public PresentadorSimuladorPasarela(PasarelaSimuladaAdapter pasarelaSimulada) {
+    public PresentadorSimuladorPasarela(PasarelaSimuladaAdapter pasarelaSimulada, ServicioPagos servicioPagos) {
         this.pasarelaSimulada = pasarelaSimulada;
+        this.servicioPagos = servicioPagos;
+    }
+
+    /**
+     * Indica si P-27 puede mostrarse: {@code ServicioPagos.simuladorActivo()} (modo SIMULADA). Si no, la vista
+     * responde «no encontrado» (PREGUNTAS P-52, MODELO §12.3).
+     *
+     * <p>Agregado en la versión 7.0.
+     *
+     * <p>Casos de uso: CU-35
+     * @return true si el modo de la pasarela es SIMULADA
+     */
+    public boolean disponible() {
+        return servicioPagos.simuladorActivo();
     }
 
     /**

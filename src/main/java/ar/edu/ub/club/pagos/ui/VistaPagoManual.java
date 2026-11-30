@@ -21,7 +21,6 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteParameters;
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -75,9 +74,13 @@ public class VistaPagoManual extends VistaProtegida implements PantallaPagoManua
     public VistaPagoManual(PresentadorPagoManual presentador) {
         this.presentador = presentador;
         presentador.vincular(this);
+        buscar.setRequiredIndicatorVisible(true);
         buscar.setMinLength(2);
         buscar.setMaxLength(60);
-        Button botonBuscar = new Button("Buscar", e -> presentador.alBuscarGrupo(buscar.getValue()));
+        Button botonBuscar = new Button("Buscar", e -> {
+            buscar.setInvalid(false);
+            presentador.alBuscarGrupo(buscar.getValue());
+        });
         grupos.agregarColumna("Grupo", FilaGrupo::idGrupo);
         grupos.agregarColumna("Titular", FilaGrupo::titular);
         grupos.agregarColumna("DNI del titular", FilaGrupo::dniTitular);
@@ -146,6 +149,24 @@ public class VistaPagoManual extends VistaProtegida implements PantallaPagoManua
     }
 
     /**
+     * Marca el campo indicado: el campo {@code texto} es la caja «Buscar grupo» (queda inválida con el mensaje); otro
+     * campo se informa como error general.
+     *
+     * <p>Casos de uso: CU-36
+     * @param campo propiedad marcada
+     * @param mensaje texto del error
+     */
+    @Override
+    public void marcarCampo(String campo, String mensaje) {
+        if (PresentadorPagoManual.CAMPO_BUSQUEDA.equals(campo)) {
+            buscar.setErrorMessage(mensaje);
+            buscar.setInvalid(true);
+        } else {
+            super.marcarCampo(campo, mensaje);
+        }
+    }
+
+    /**
      * Muestra los grupos encontrados.
      *
      * <p>Casos de uso: CU-36
@@ -171,7 +192,8 @@ public class VistaPagoManual extends VistaProtegida implements PantallaPagoManua
     }
 
     /**
-     * Oyente de Registrar pago: abre el {@code DialogoConfirmacion} con grupo, cuota, medio, importe y fecha y, al
+     * Oyente de Registrar pago: abre el {@code DialogoConfirmacion} con grupo, cuota, medio, importe y fecha (la
+     * del reloj del club, {@code presentador.ahora()}, la misma zona con la que se registra el pago) y, al
      * confirmar, llama a {@code presentador.alRegistrar(idCuota, idMedio, importeAPagar)}.
      *
      * <p>Casos de uso: CU-36
@@ -195,7 +217,7 @@ public class VistaPagoManual extends VistaProtegida implements PantallaPagoManua
                 "Cuota: " + cuota.periodo(),
                 "Medio: " + elegido.texto(),
                 "Importe: " + FormatoUI.dinero(cuota.importeAPagar()),
-                "Fecha: " + FormatoUI.fechaHora(LocalDateTime.now())));
+                "Fecha: " + FormatoUI.fechaHora(presentador.ahora())));
         dialogo.alConfirmar(m -> presentador.alRegistrar(cuota.id(), elegido.id(), cuota.importeAPagar()));
         dialogo.abrir();
     }

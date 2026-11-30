@@ -43,9 +43,9 @@ public class PresentadorCierreSesion implements AccionCierreSesion {
 
     /**
      * {@code ServicioAccesos.consultarSesionActual()} y {@code ServicioAccesos.cerrarSesion(sesion)} (revoca los
-     * tokens persistentes y registra el cierre); luego {@code registroSesion.cerrar()}. {@code MenuNavegacion} lleva
-     * el navegador a {@code inicio-sesion}. Si la sesión ya expiró (FA1) no llama a {@code cerrarSesion}: solo
-     * limpia el navegador ({@code sec_cu12.puml}).
+     * tokens persistentes y registra el cierre); luego {@code registroSesion.cerrar(SESION_CERRADA)}, que lleva el
+     * navegador a P-01 con el mensaje «Sesión cerrada» (paso 5; cambio 7.0). Si la sesión ya expiró (FA1) no llama a
+     * {@code cerrarSesion}: solo limpia el navegador ({@code sec_cu12.puml}).
      *
      * <p>Casos de uso: CU-12
      */
@@ -59,7 +59,7 @@ public class PresentadorCierreSesion implements AccionCierreSesion {
         } catch (RuntimeException e) {
             BITACORA.warn("No se pudieron revocar los tokens al cerrar sesión", e);
         } finally {
-            registroSesion.cerrar();
+            registroSesion.cerrar(AvisoInicioSesion.SESION_CERRADA);
         }
     }
 }

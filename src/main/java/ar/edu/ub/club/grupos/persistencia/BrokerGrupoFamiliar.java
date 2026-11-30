@@ -21,7 +21,9 @@ import org.springframework.stereotype.Component;
  * base, tres {@code ProxyListaVirtual} (Virtual Proxy) para {@code integrantes} ({@code SociosDeGrupo}),
  * {@code cuotas} ({@code CuotasDeGrupo}) y {@code movimientos} ({@code MovimientosDeGrupo}); resuelve el titular
  * con {@code fachada().get(id, Socio)} y, en {@code guardarPartes}, hace {@code put} de los integrantes cargados
- * para actualizar {@code socio.grupo_familiar_id} (lo que JPA guardaba en cascada).
+ * para actualizar {@code socio.grupo_familiar_id} (lo que JPA guardaba en cascada). Cambio 7.0: a los integrantes
+ * sin {@code idGrupoFamiliar} (alta de un grupo nuevo) les asigna el identificador recién generado del grupo antes
+ * del {@code put}.
  *
  * <p>Restricción {@code ck_grupo_titular_vigente} ({@code NOT vigente OR titular_id IS NOT NULL}, no diferible):
  * en el alta de un socio (CU-01) el titular todavía no existe en la base, así que el grupo se inserta con
@@ -104,6 +106,9 @@ public class BrokerGrupoFamiliar extends BrokerBaseDatos<GrupoFamiliar> {
         boolean cargados = !(integrantes instanceof ProxyListaVirtual<?> proxy) || proxy.estaCargada();
         if (cargados) {
             for (Socio integrante : integrantes) {
+                if (integrante.getIdGrupoFamiliar() == null) {
+                    integrante.asignarGrupoFamiliar(g.getId());
+                }
                 fachada().put(integrante);
             }
         }

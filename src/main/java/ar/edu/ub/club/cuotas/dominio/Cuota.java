@@ -2,7 +2,6 @@ package ar.edu.ub.club.cuotas.dominio;
 
 import ar.edu.ub.club.compartido.dominio.Dinero;
 import ar.edu.ub.club.compartido.persistencia.EntidadPersistente;
-import ar.edu.ub.club.pagos.dominio.Pago;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -81,14 +80,15 @@ public class Cuota extends EntidadPersistente {
     }
 
     /**
-     * Delega en {@code estado.registrarPagoAprobado(this, pago)}: Pendiente o Vencida → Pagada.
+     * Delega en {@code estado.registrarPagoAprobado(this)}: Pendiente o Vencida → Pagada. Cambio 7.0: no recibe el
+     * {@code Pago} (ningún estado lo usaba); así el dominio de cuotas no depende del de pagos y se corta el ciclo
+     * cuotas → pagos (MODELO §12, opción A, C1). El pago conoce la cuota que paga; la cuota no conoce el pago.
      *
      * <p>Casos de uso: CU-35, CU-36; tareas programadas: emisión mensual de cuotas (aplicación del saldo a favor)
-     * @param pago Pago aprobado.
      * @throws ar.edu.ub.club.compartido.excepciones.TransicionInvalidaException si la cuota ya está pagada
      */
-    public void registrarPagoAprobado(Pago pago) {
-        estado.registrarPagoAprobado(this, pago);
+    public void registrarPagoAprobado() {
+        estado.registrarPagoAprobado(this);
     }
 
     /**

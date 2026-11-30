@@ -45,6 +45,9 @@ public class DialogoAsociarSocio extends DialogoBase implements PantallaAsociarS
     /** Grupo destino elegido ({@code null} hasta elegir). */
     private Long idGrupoDestino;
 
+    /** Botón «Confirmar» (deshabilitado hasta elegir el grupo destino, 07A P-12). */
+    private final Button confirmar;
+
     /**
      * Arma el diálogo y se vincula con el presentador.
      *
@@ -69,8 +72,10 @@ public class DialogoAsociarSocio extends DialogoBase implements PantallaAsociarS
         cuerpo.setPadding(false);
         dialogo.add(cuerpo);
         Button cancelar = new Button("Cancelar", e -> cerrar());
-        Button confirmar = new Button("Confirmar", e -> presentador.alConfirmar(idGrupoDestino));
+        texto.setMaxLength(60);
+        confirmar = new Button("Confirmar", e -> presentador.alConfirmar(idGrupoDestino));
         confirmar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        confirmar.setEnabled(false);
         dialogo.getFooter().add(cancelar, confirmar);
         dialogo.setWidth("min(720px, 95vw)");
     }
@@ -96,7 +101,7 @@ public class DialogoAsociarSocio extends DialogoBase implements PantallaAsociarS
     }
 
     /**
-     * Registra el destino elegido y muestra el resumen del cambio (CU-07 paso 8).
+     * Registra el destino elegido, muestra el resumen del cambio (CU-07 paso 8) y habilita «Confirmar».
      *
      * <p>Casos de uso: CU-07
      * @param idGrupo grupo destino
@@ -104,6 +109,7 @@ public class DialogoAsociarSocio extends DialogoBase implements PantallaAsociarS
      */
     private void elegir(Long idGrupo, String descripcion) {
         this.idGrupoDestino = idGrupo;
+        confirmar.setEnabled(idGrupo != null);
         resumen.setText("Grupo actual: " + grupoActual + " → grupo destino: " + descripcion + ". El socio quedará "
                 + "como integrante no titular; si su grupo actual era unipersonal dejará de estar vigente.");
     }

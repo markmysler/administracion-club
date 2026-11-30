@@ -2,6 +2,7 @@ package ar.edu.ub.club.pagos.ui;
 
 import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.accesos.dominio.Usuario;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.seguridad.ControlAcceso;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
@@ -16,6 +17,7 @@ import ar.edu.ub.club.socios.aplicacion.ServicioSocios;
 import ar.edu.ub.club.socios.aplicacion.SocioActual;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -51,6 +53,9 @@ public class PresentadorPagosComprobantes extends PresentadorBase<PantallaPagosC
     /** Verifica qué permiso de consulta tiene la cuenta. */
     private final ControlAcceso controlAcceso;
 
+    /** Reloj del club: fecha de hoy para el rango inicial de la vista (MODELO §12.4, punto 10). */
+    private final Reloj reloj;
+
     /**
      * Crea el presentador con sus dependencias.
      *
@@ -62,12 +67,13 @@ public class PresentadorPagosComprobantes extends PresentadorBase<PantallaPagosC
      * @param usuarioActual cuenta de la sesión
      * @param socioActual socio de la sesión
      * @param controlAcceso control de acceso
+     * @param reloj fecha actual del club ({@code Reloj.hoy()}); agregado en la versión 7.0 (MODELO §12.4, punto 10)
      */
     public PresentadorPagosComprobantes(ServicioPagos servicioPagos, ServicioSocios servicioSocios,
                                         ServicioCuotas servicioCuotas,
                                         ServicioGruposFamiliares servicioGruposFamiliares,
                                         UsuarioActual usuarioActual, SocioActual socioActual,
-                                        ControlAcceso controlAcceso) {
+                                        ControlAcceso controlAcceso, Reloj reloj) {
         this.servicioPagos = servicioPagos;
         this.servicioSocios = servicioSocios;
         this.servicioCuotas = servicioCuotas;
@@ -75,6 +81,20 @@ public class PresentadorPagosComprobantes extends PresentadorBase<PantallaPagosC
         this.usuarioActual = usuarioActual;
         this.socioActual = socioActual;
         this.controlAcceso = controlAcceso;
+        this.reloj = reloj;
+    }
+
+    /**
+     * Fecha actual del club ({@code Reloj.hoy()}), que la vista usa para el rango inicial de fechas (últimos 12 meses); así la vista no depende del
+     * reloj del sistema ni guarda servicios.
+     *
+     * <p>Agregado en la versión 7.0 (MODELO §12.4, punto 10).
+     *
+     * <p>Casos de uso: CU-05, CU-37
+     * @return fecha de hoy en la zona del club
+     */
+    public LocalDate hoy() {
+        return reloj.hoy();
     }
 
     /**
@@ -83,10 +103,37 @@ public class PresentadorPagosComprobantes extends PresentadorBase<PantallaPagosC
      * carga el saldo de su grupo con {@code ServicioSocios.consultarPerfilPropio(socio)} y {@code cargarSaldo};
      * si es administrador y filtró un grupo, carga el saldo de ese grupo (paso 5).
      *
+     * Sin resultados informa «Ningún pago cumple el filtro» (flujo Filtro inválido o sin resultados), salvo que el
+     * filtro no tenga ningún criterio («No hay pagos registrados»).
+     *
      * <p>Casos de uso: CU-05, CU-37
      * @param filtro período, estado y grupo (este último solo del administrador)
      */
     public void cargar(FiltroPagos filtro) {
+        cargar(filtro, sinFiltro(filtro));
+    }
+
+    /**
+     * Carga de la vista (pasos 1 a 5): igual que {@link #cargar(FiltroPagos)}, pero si el filtro inicial solo trae
+     * el rango de fechas por omisión (sin período, estado ni grupo) y no hay pagos, informa «No hay pagos
+     * registrados» (flujo Sin pagos) en lugar de «Ningún pago cumple el filtro».
+     *
+     * <p>Casos de uso: CU-05, CU-37
+     * @param filtro filtro inicial de la vista (rango por omisión o período recibido de P-25)
+     */
+    public void cargarInicial(FiltroPagos filtro) {
+        cargar(filtro, filtro == null || (filtro.getPeriodo() == null && filtro.getEstado() == null
+                && filtro.getIdGrupo() == null));
+    }
+
+    /**
+     * Carga el listado y el saldo; si no hay pagos elige el mensaje de FA1 o FA2.
+     *
+     * <p>Casos de uso: CU-05, CU-37
+     * @param filtro filtro de pagos
+     * @param sinPagosRegistrados true para informar «No hay pagos registrados» (FA1) si no hay resultados
+     */
+    private void cargar(FiltroPagos filtro, boolean sinPagosRegistrados) {
         Usuario usuario = usuarioActual.obtener();
         boolean esSocio = controlAcceso.tienePermiso(usuario, Permiso.CONSULTAR_PAGOS_PROPIOS);
         pantalla.mostrarFiltroGrupo(!esSocio);
@@ -94,7 +141,7 @@ public class PresentadorPagosComprobantes extends PresentadorBase<PantallaPagosC
             List<FilaPago> filas = pagos.stream().map(FilaPago::desde).toList();
             pantalla.mostrarPagos(filas);
             if (filas.isEmpty()) {
-                pantalla.mostrarMensaje(sinFiltro(filtro) ? "No hay pagos registrados"
+                pantalla.mostrarMensaje(sinPagosRegistrados ? "No hay pagos registrados"
                         : "Ningún pago cumple el filtro");
             }
         });

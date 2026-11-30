@@ -21,6 +21,15 @@ public interface PantallaReservasClub extends PantallaBase {
     void mostrarFiltros(List<OpcionSeleccion> deportes);
 
     /**
+     * Reemplaza las opciones del filtro «Cancha»: las canchas del deporte elegido o, sin deporte, todas; el valor
+     * vacío del combo significa todas las canchas (CU-31 paso 3).
+     *
+     * <p>Casos de uso: CU-31
+     * @param canchas canchas
+     */
+    void mostrarCanchas(List<OpcionSeleccion> canchas);
+
+    /**
      * Muestra las reservas que cumplen el filtro.
      *
      * <p>Casos de uso: CU-31, CU-33
@@ -37,10 +46,11 @@ public interface PantallaReservasClub extends PantallaBase {
     void mostrarDetalle(DetalleReserva detalle);
 
     /**
-     * Abre el diálogo que pide el motivo obligatorio de la cancelación administrativa.
+     * Abre el diálogo que muestra los datos de la reserva (socio, cancha, fecha y horario) y pide el motivo
+     * obligatorio de la cancelación administrativa (CU-33 pasos 3 y 4).
      *
      * <p>Casos de uso: CU-33
-     * @param idReserva reserva a cancelar
+     * @param reserva reserva a cancelar, con la versión leída (control optimista)
      */
-    void pedirMotivoCancelacion(Long idReserva);
+    void pedirMotivoCancelacion(FilaReserva reserva);
 }

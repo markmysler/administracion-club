@@ -1,6 +1,5 @@
-package ar.edu.ub.club.socios.aplicacion;
+package ar.edu.ub.club.socios.dominio;
 
-import ar.edu.ub.club.socios.dominio.Socio;
 import java.time.LocalDate;
 
 /**
@@ -8,7 +7,8 @@ import java.time.LocalDate;
  * usuario y contraseña inicial (CU-16). El presentador lo entrega a {@code ServicioSocios.registrarSocio} o
  * {@code modificarSocio}; {@code Socio} lo lee para validar y copiar los datos (Information Expert).
  *
- * <p>Objeto de comando o de datos de la capa de aplicación.
+ * <p>Objeto de comando del dominio: lo usan la capa ui, la de aplicación y {@code Socio}, que no depende de la
+ * capa de aplicación (P-03).
  *
  * <p>Casos de uso: CU-01, CU-02
  */

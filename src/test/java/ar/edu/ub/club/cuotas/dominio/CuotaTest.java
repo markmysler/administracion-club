@@ -55,10 +55,10 @@ class CuotaTest {
     @Test
     void pendienteAPagadaYTransicionesInvalidas() {
         Cuota c = nueva();
-        c.registrarPagoAprobado(null);
+        c.registrarPagoAprobado();
         assertEquals("PAGADA", c.getEstado().codigo());
         assertFalse(c.admitePago());
-        assertThrows(TransicionInvalidaException.class, () -> c.registrarPagoAprobado(null));
+        assertThrows(TransicionInvalidaException.class, () -> c.registrarPagoAprobado());
         assertThrows(TransicionInvalidaException.class, () -> c.vencer(LocalDate.of(2026, 12, 1)));
     }
 
@@ -76,7 +76,7 @@ class CuotaTest {
         assertTrue(c.estaVencida());
         assertTrue(c.admitePago());
         assertThrows(TransicionInvalidaException.class, () -> c.vencer(LocalDate.of(2026, 11, 12)));
-        c.registrarPagoAprobado(null);
+        c.registrarPagoAprobado();
         assertEquals("PAGADA", c.getEstado().codigo());
     }
 

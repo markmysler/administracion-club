@@ -4,6 +4,7 @@ import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.accesos.dominio.Usuario;
 import ar.edu.ub.club.agenda.dominio.CalendarioTurnos;
 import ar.edu.ub.club.agenda.dominio.ConsultaTurnosOcupados;
+import ar.edu.ub.club.agenda.dominio.DatosReglaReserva;
 import ar.edu.ub.club.agenda.dominio.DisponibilidadClub;
 import ar.edu.ub.club.agenda.dominio.Feriado;
 import ar.edu.ub.club.agenda.dominio.ReglaReserva;
@@ -12,6 +13,7 @@ import ar.edu.ub.club.agenda.dominio.TurnoDisponible;
 import ar.edu.ub.club.agenda.persistencia.FeriadosEntre;
 import ar.edu.ub.club.auditoria.aplicacion.ServicioAuditoria;
 import ar.edu.ub.club.compartido.dominio.ConsultaReservasFuturas;
+import ar.edu.ub.club.compartido.dominio.Formato;
 import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.dominio.ResumenReserva;
 import ar.edu.ub.club.compartido.excepciones.ConfirmacionRequeridaException;
@@ -19,7 +21,6 @@ import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.persistencia.FachadaPersistencia;
 import ar.edu.ub.club.compartido.seguridad.ControlAcceso;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
-import ar.edu.ub.club.compartido.ui.FormatoUI;
 import ar.edu.ub.club.recursos.dominio.Cancha;
 import ar.edu.ub.club.recursos.persistencia.CanchasDeDeporte;
 import java.time.LocalDate;
@@ -254,7 +255,8 @@ public class ServicioAgenda {
     /**
      * Para cada cancha activa del filtro obtiene los turnos ocupados ({@code consultaTurnos.turnosOcupados}) y llama
      * a {@code CalendarioTurnos.generarTurnos(cancha, fecha, disponibilidad, regla, ocupados)}, que aplica días de
-     * atención, horario, feriados y duración de turno (sec_cu26_p2): verifica la fecha con
+     * atención, horario, feriados y duración de turno (sec_cu26_p2): exige la fecha y el deporte (campo
+     * {@code idDeporte}, «Elija el deporte.»), verifica la fecha con
      * {@code regla.fechaConsultable} (paso 4, FA2) y {@code disponibilidad.atiende} (paso 5, FA3), busca
      * {@code CanchasDeDeporte(idDeporte)} y conserva las que cumplen {@code estaDisponibleParaReservar()} y, si se
      * eligió, la cancha del filtro (paso 6, FA4).
@@ -264,7 +266,7 @@ public class ServicioAgenda {
      * <p>Casos de uso: CU-26, CU-27, CU-28, CU-32
      * @param filtro Fecha, deporte y cancha.
      * @return Lista de {@code TurnoDisponible}.
-     * @throws ErrorNegocio si falta la fecha, está fuera de rango, el club no atiende o no hay canchas activas
+     * @throws ErrorNegocio si falta la fecha o el deporte, la fecha está fuera de rango, el club no atiende o no hay canchas activas
      */
     @Transactional(readOnly = true)
     public List<TurnoDisponible> consultarDisponibilidad(FiltroDisponibilidad filtro) {
@@ -273,11 +275,14 @@ public class ServicioAgenda {
         if (fecha == null) {
             throw new ErrorNegocio("fecha", "Elija la fecha a consultar.");
         }
+        if (filtro.getIdDeporte() == null) {
+            throw new ErrorNegocio("idDeporte", "Elija el deporte.");
+        }
         ReglaReserva regla = regla();
         LocalDate hoy = reloj.hoy();
         if (!regla.fechaConsultable(fecha, hoy)) {
-            throw new ErrorNegocio("fecha", "Solo se pueden consultar fechas entre el " + FormatoUI.fecha(hoy)
-                    + " y el " + FormatoUI.fecha(hoy.plusDays(regla.getAnticipacionMaximaDias())) + ".");
+            throw new ErrorNegocio("fecha", "Solo se pueden consultar fechas entre el " + Formato.fecha(hoy)
+                    + " y el " + Formato.fecha(hoy.plusDays(regla.getAnticipacionMaximaDias())) + ".");
         }
         DisponibilidadClub disponibilidad = disponibilidad();
         if (!disponibilidad.atiende(fecha)) {

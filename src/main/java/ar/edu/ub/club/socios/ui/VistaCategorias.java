@@ -21,6 +21,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteParameters;
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -28,8 +29,9 @@ import java.util.List;
  *
  * <p>Ruta: {@code categorias}. Permiso: {@code GESTIONAR_CATEGORIAS}.
  *
- * <p>Vista pasiva del patrón MVP: valida el formato (nombre obligatorio, importe mayor o igual a 0, CU-06 FA2) con
- * el {@code Binder}; sus oyentes solo llaman a {@code presentador.al…(...)}.
+ * <p>Vista pasiva del patrón MVP: valida el formato (nombre obligatorio, importe mayor o igual a 0, con hasta 2
+ * decimales y hasta 9.999.999.999,99, CU-06 FA2) con el {@code Binder}; sus oyentes solo llaman a
+ * {@code presentador.al…(...)}.
  *
  * <p>Casos de uso: CU-06
  */
@@ -48,6 +50,18 @@ public class VistaCategorias extends VistaProtegida implements PantallaCategoria
 
     /** Formulario abierto ({@code null} si no hay). */
     private FormularioEntidad<DatosCategoria> formulario;
+
+    /** Casilla «Activa» del formulario abierto ({@code null} si no hay). */
+    private Checkbox activa;
+
+    /** Importe máximo de una categoría: NUMERIC(12,2) (07A P-10: «máximo 9.999.999.999,99»). */
+    static final BigDecimal IMPORTE_MAXIMO = new BigDecimal("9999999999.99");
+
+    /** Mensaje de importe con más de 2 decimales. */
+    static final String MENSAJE_DECIMALES = "El importe admite hasta 2 decimales.";
+
+    /** Mensaje de importe mayor que el máximo. */
+    static final String MENSAJE_MAXIMO = "El importe no puede superar $ 9.999.999.999,99.";
 
     /**
      * Arma la tabla y el botón de alta y se vincula con el presentador.
@@ -113,6 +127,7 @@ public class VistaCategorias extends VistaProtegida implements PantallaCategoria
             dialogo.close();
             dialogo = null;
             formulario = null;
+            activa = null;
         }
     }
 
@@ -129,10 +144,14 @@ public class VistaCategorias extends VistaProtegida implements PantallaCategoria
         formulario = new FormularioEntidad<>(DatosCategoria.class);
         formulario.vincular(new TextField("Nombre"), "nombre",
                 List.of(new StringLengthValidator("El nombre es obligatorio.", 1, 40)));
-        formulario.vincular(new CampoDinero("Importe mensual"), "importe",
+        CampoDinero importe = new CampoDinero("Importe mensual");
+        formulario.vincular(importe, "importe",
                 List.of(Validator.<Dinero>from(d -> d != null && !d.esNegativo(),
-                        "El importe debe ser un monto mayor o igual a cero.")));
-        formulario.vincular(new Checkbox("Activa"), "activa", List.of());
+                        "El importe debe ser un monto mayor o igual a cero."),
+                        Validator.<Dinero>from(d -> hastaDosDecimales(importe.montoIngresado()), MENSAJE_DECIMALES),
+                        Validator.<Dinero>from(d -> noSuperaMaximo(importe.montoIngresado()), MENSAJE_MAXIMO)));
+        activa = new Checkbox("Activa");
+        formulario.vincular(activa, "activa", List.of());
         formulario.alEnviar(d -> presentador.alGuardar(idCategoria, d));
         formulario.cargar(datos);
         dialogo = new Dialog();
@@ -141,6 +160,41 @@ public class VistaCategorias extends VistaProtegida implements PantallaCategoria
         Dialog propio = dialogo;
         dialogo.getFooter().add(new Button("Cancelar", e -> propio.close()));
         dialogo.open();
+    }
+
+    /**
+     * Vuelve a marcar la casilla «Activa» del formulario abierto (CU-06 flujo Categoría en uso).
+     *
+     * <p>Casos de uso: CU-06
+     */
+    @Override
+    public void marcarActiva() {
+        if (activa != null) {
+            activa.setValue(true);
+        }
+    }
+
+    /**
+     * Indica si el monto ingresado tiene como máximo 2 decimales (sin contar los ceros finales); evita que
+     * {@code Dinero} lo redondee sin avisar (07A P-10).
+     *
+     * <p>Casos de uso: CU-06
+     * @param monto monto tal como se ingresó o {@code null}
+     * @return true si es nulo (lo controla otro validador) o tiene hasta 2 decimales
+     */
+    static boolean hastaDosDecimales(BigDecimal monto) {
+        return monto == null || monto.stripTrailingZeros().scale() <= 2;
+    }
+
+    /**
+     * Indica si el monto ingresado no supera {@link #IMPORTE_MAXIMO} (NUMERIC(12,2) de {@code categoria_socio}).
+     *
+     * <p>Casos de uso: CU-06
+     * @param monto monto tal como se ingresó o {@code null}
+     * @return true si es nulo (lo controla otro validador) o no supera el máximo
+     */
+    static boolean noSuperaMaximo(BigDecimal monto) {
+        return monto == null || monto.compareTo(IMPORTE_MAXIMO) <= 0;
     }
 
     /**
@@ -164,6 +218,17 @@ public class VistaCategorias extends VistaProtegida implements PantallaCategoria
             setLabel(etiqueta);
             monto.setPrefixComponent(new com.vaadin.flow.component.html.Span("$"));
             add(monto);
+        }
+
+        /**
+         * Monto tal como lo ingresó el usuario, antes de convertirlo a {@code Dinero} (que redondea a 2 decimales):
+         * lo usan los validadores de decimales y de máximo.
+         *
+         * <p>Casos de uso: CU-06
+         * @return monto ingresado o {@code null}
+         */
+        BigDecimal montoIngresado() {
+            return monto.getValue();
         }
 
         /**

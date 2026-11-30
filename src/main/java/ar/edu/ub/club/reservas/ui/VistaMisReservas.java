@@ -21,6 +21,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteParameters;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -35,6 +36,9 @@ import java.util.List;
 @Route(value = "mis-reservas", layout = DisposicionPrincipal.class)
 @PageTitle("Mis reservas")
 public class VistaMisReservas extends VistaProtegida implements PantallaMisReservas {
+
+    /** Aclaración del diálogo «Cancelar reserva» (RN-10, CU-30 paso 2). */
+    static final String ACLARACION_CANCELACION = "La cancelación no genera cargos ni reintegros. El turno quedará libre";
 
     /** Presentador de P-21. */
     private final PresentadorMisReservas presentador;
@@ -89,7 +93,8 @@ public class VistaMisReservas extends VistaProtegida implements PantallaMisReser
     }
 
     /**
-     * Gancho de {@code VistaProtegida}: carga todas las reservas del socio (paso 1).
+     * Gancho de {@code VistaProtegida}: carga las reservas del socio con el filtro inicial (paso 1,
+     * {@code presentador.cargarInicial()}).
      *
      * <p>Casos de uso: CU-29
      * @param parametros parámetros de la ruta (no se usan)
@@ -97,7 +102,21 @@ public class VistaMisReservas extends VistaProtegida implements PantallaMisReser
      */
     @Override
     protected void alEntrar(RouteParameters parametros, QueryParameters consulta) {
-        presentador.cargar(new FiltroReservas());
+        presentador.cargarInicial();
+    }
+
+    /**
+     * Precarga las fechas y el estado del filtro.
+     *
+     * <p>Casos de uso: CU-29
+     * @param desde fecha inicial
+     * @param hasta fecha final
+     * @param estadoInicial estado de la reserva o {@code null}
+     */
+    @Override
+    public void mostrarFiltro(LocalDate desde, LocalDate hasta, String estadoInicial) {
+        fechas.fijar(desde, hasta);
+        estado.setValue(estadoInicial);
     }
 
     /**
@@ -113,7 +132,8 @@ public class VistaMisReservas extends VistaProtegida implements PantallaMisReser
     }
 
     /**
-     * Muestra el detalle con sus notificaciones y, si está confirmada, la opción Cancelar (CU-30).
+     * Muestra el detalle con sus notificaciones y, si está confirmada, el plazo de cancelación y, si además el turno
+     * no comenzó ({@code d.cancelable()}), la opción Cancelar (CU-30).
      *
      * <p>Casos de uso: CU-29, CU-30
      * @param d detalle de la reserva
@@ -134,14 +154,19 @@ public class VistaMisReservas extends VistaProtegida implements PantallaMisReser
         if ("CONFIRMADA".equals(d.estado())) {
             String plazo = d.plazoCancelacionHoras() == null ? ""
                     : " Puede cancelar hasta " + d.plazoCancelacionHoras() + " horas antes del turno.";
-            Button cancelar = new Button("Cancelar reserva", e -> confirmarCancelacion(d));
-            cancelar.addThemeVariants(ButtonVariant.LUMO_ERROR);
-            detalle.add(new Paragraph(plazo.trim()), cancelar);
+            detalle.add(new Paragraph(plazo.trim()));
+            if (d.cancelable()) {
+                Button cancelar = new Button("Cancelar reserva", e -> confirmarCancelacion(d));
+                cancelar.addThemeVariants(ButtonVariant.LUMO_ERROR);
+                detalle.add(cancelar);
+            }
         }
     }
 
     /**
-     * Pide la confirmación de la cancelación (RN-10) y, si se confirma, llama a {@code presentador.alCancelar}.
+     * Pide la confirmación de la cancelación con la fecha, la hora y la cancha y la aclaración «La cancelación no
+     * genera cargos ni reintegros. El turno quedará libre» (RN-10, CU-30 paso 2) y, si se confirma, llama a {@code
+     * presentador.alCancelar(id, version)} con la versión de la reserva mostrada (control optimista, CU-30 FA5).
      *
      * <p>Casos de uso: CU-30
      * @param d reserva a cancelar
@@ -150,7 +175,8 @@ public class VistaMisReservas extends VistaProtegida implements PantallaMisReser
         DialogoConfirmacion dialogo = new DialogoConfirmacion("Cancelar reserva",
                 "¿Confirma la cancelación de la reserva del " + FormatoUI.fecha(d.fecha()) + " a las "
                         + FormatoUI.hora(d.horaInicio()) + " en " + d.cancha() + "?");
-        dialogo.alConfirmar(motivo -> presentador.alCancelar(d.id()));
+        dialogo.mostrarAdvertencias(List.of(ACLARACION_CANCELACION));
+        dialogo.alConfirmar(motivo -> presentador.alCancelar(d.id(), d.version()));
         dialogo.abrir();
     }
 

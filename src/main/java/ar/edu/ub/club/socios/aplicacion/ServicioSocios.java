@@ -9,7 +9,7 @@ import ar.edu.ub.club.accesos.persistencia.UsuarioPorEmail;
 import ar.edu.ub.club.accesos.persistencia.UsuarioPorUsername;
 import ar.edu.ub.club.auditoria.aplicacion.ServicioAuditoria;
 import ar.edu.ub.club.compartido.dominio.ConsultaReservasFuturas;
-import ar.edu.ub.club.compartido.dominio.RelojSistema;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.dominio.ResultadoBaja;
 import ar.edu.ub.club.compartido.dominio.ResumenReserva;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
@@ -22,6 +22,7 @@ import ar.edu.ub.club.grupos.aplicacion.ServicioGruposFamiliares;
 import ar.edu.ub.club.grupos.dominio.GrupoFamiliar;
 import ar.edu.ub.club.grupos.persistencia.GrupoVigenteDeSocio;
 import ar.edu.ub.club.socios.dominio.CategoriaSocio;
+import ar.edu.ub.club.socios.dominio.DatosSocio;
 import ar.edu.ub.club.socios.dominio.Socio;
 import ar.edu.ub.club.socios.dominio.SocioDesactivadoEvento;
 import ar.edu.ub.club.socios.persistencia.CategoriaPorNombre;
@@ -33,8 +34,11 @@ import ar.edu.ub.club.socios.persistencia.SociosPorCriterio;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +59,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class ServicioSocios {
+
+    /** Formato básico de correo electrónico (07A, P-07). */
+    private static final String PATRON_EMAIL = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$";
+
+    /** Longitud máxima del correo (columna {@code usuario.email}). */
+    private static final int LARGO_MAXIMO_EMAIL = 120;
 
     /** Único punto de acceso a la persistencia («Singleton»): {@code get}, {@code put} y los objetos consulta ({@code SocioPorDni}, {@code SociosPorCriterio}, {@code SociosActivosDeCategoria}, {@code CategoriasSocio}, {@code CategoriaPorNombre}, {@code UsuarioPorUsername}, {@code UsuarioPorEmail}). */
     private final FachadaPersistencia fachadaPersistencia;
@@ -86,6 +96,9 @@ public class ServicioSocios {
     /** Revoca tokens persistentes e invalida sesiones del socio dado de baja. */
     private final GestorSesiones gestorSesiones;
 
+    /** Fecha y hora actuales en la zona del club (fecha y hora de la baja, P-47). */
+    private final Reloj reloj;
+
     /**
      * Crea la fachada con sus colaboradores (inyección por constructor de Spring).
      *
@@ -100,11 +113,13 @@ public class ServicioSocios {
      * @param usuarioActual cuenta de la sesión
      * @param servicioAuditoria auditoría
      * @param gestorSesiones gestor de sesiones y tokens
+     * @param reloj fecha y hora actuales del club
      */
     public ServicioSocios(FachadaPersistencia fachadaPersistencia, ServicioGruposFamiliares servicioGrupos,
             ConsultaReservasFuturas consultaReservasFuturas, ApplicationEventPublisher publicadorEventos,
             CodificadorClave codificadorClave, PoliticaContrasenas politicaContrasenas, ControlAcceso controlAcceso,
-            UsuarioActual usuarioActual, ServicioAuditoria servicioAuditoria, GestorSesiones gestorSesiones) {
+            UsuarioActual usuarioActual, ServicioAuditoria servicioAuditoria, GestorSesiones gestorSesiones,
+            Reloj reloj) {
         this.fachadaPersistencia = fachadaPersistencia;
         this.servicioGrupos = servicioGrupos;
         this.consultaReservasFuturas = consultaReservasFuturas;
@@ -115,12 +130,16 @@ public class ServicioSocios {
         this.usuarioActual = usuarioActual;
         this.servicioAuditoria = servicioAuditoria;
         this.gestorSesiones = gestorSesiones;
+        this.reloj = reloj;
     }
 
     /**
-     * Verifica DNI, usuario y correo únicos y categoría activa; aplica {@code politicaContrasenas.validar(clave,
+     * Valida el formato de la cuenta (nombre de usuario de 4 a 50 letras, dígitos, puntos o guiones,
+     * {@code Usuario.PATRON_USERNAME}; correo con formato válido y hasta 120 caracteres, que se guarda en
+     * minúsculas); verifica DNI, usuario y correo únicos y categoría activa; aplica {@code politicaContrasenas.validar(clave,
      * username)} (longitud de 15 a 64 caracteres, no figura en la lista de contraseñas prohibidas, distinta del
-     * nombre de usuario) a la contraseña inicial que elige el socio; instancia {@code Socio} (tipo de cuenta Socio,
+     * nombre de usuario) a la contraseña inicial que elige el socio y, si la rechaza, vuelve a lanzar el error con
+     * el campo {@code claveInicial}; instancia {@code Socio} (tipo de cuenta Socio,
      * CU-16) con la clave codificada; pide a {@code ServicioGruposFamiliares.crearGrupoUnipersonal} el grupo del que
      * será titular; guarda todo en una única transacción y audita.
      *
@@ -142,19 +161,29 @@ public class ServicioSocios {
         exigir(datos.getUsername(), "username", "El nombre de usuario es obligatorio.");
         exigir(datos.getEmail(), "email", "El correo electrónico es obligatorio.");
         exigir(datos.getClaveInicial(), "claveInicial", "La contraseña inicial es obligatoria.");
-        politicaContrasenas.validar(datos.getClaveInicial(), datos.getUsername());
+        datos.setUsername(datos.getUsername().trim());
+        datos.setEmail(datos.getEmail().trim().toLowerCase(Locale.ROOT));
+        if (!datos.getUsername().matches(Usuario.PATRON_USERNAME)) {
+            throw new ErrorNegocio("username", Usuario.MENSAJE_USERNAME);
+        }
+        if (datos.getEmail().length() > LARGO_MAXIMO_EMAIL || !datos.getEmail().matches(PATRON_EMAIL)) {
+            throw new ErrorNegocio("email", "El correo electrónico no tiene un formato válido.");
+        }
+        try {
+            politicaContrasenas.validar(datos.getClaveInicial(), datos.getUsername());
+        } catch (ErrorNegocio e) {
+            throw new ErrorNegocio("claveInicial", e.getMensaje());
+        }
         if (fachadaPersistencia.contar(new SocioPorDni(recortar(datos.getDni()))) > 0) {
             throw new ErrorNegocio("dni", "El DNI ya pertenece a un socio.");
         }
         CategoriaSocio categoria = categoriaAsignable(datos.getIdCategoria());
-        if (fachadaPersistencia.contar(new UsuarioPorUsername(datos.getUsername().trim())) > 0) {
+        if (fachadaPersistencia.contar(new UsuarioPorUsername(datos.getUsername())) > 0) {
             throw new ErrorNegocio("username", "El nombre de usuario ya está en uso.");
         }
-        if (fachadaPersistencia.contar(new UsuarioPorEmail(datos.getEmail().trim())) > 0) {
+        if (fachadaPersistencia.contar(new UsuarioPorEmail(datos.getEmail())) > 0) {
             throw new ErrorNegocio("email", "El correo electrónico ya está en uso.");
         }
-        datos.setUsername(datos.getUsername().trim());
-        datos.setEmail(datos.getEmail().trim());
         String hash = codificadorClave.codificar(datos.getClaveInicial());
         Socio socio = new Socio(datos, categoria, hash);
         servicioGrupos.crearGrupoUnipersonal(socio);
@@ -202,7 +231,7 @@ public class ServicioSocios {
      * consultaReservasFuturas.buscarFuturasDeSocio(id)}; si no se confirmó devuelve {@code
      * ResultadoBaja(false, reservasAfectadas)} sin cambios (primer paso del diálogo P-09, aunque la lista esté
      * vacía, como en {@code sec_cu03_p3}). Si se confirma: {@code desactivar()}, publica
-     * {@code SocioDesactivadoEvento}, {@code put(s)}, {@code gestorSesiones.revocarTokensDe(socio)} e
+     * {@code SocioDesactivadoEvento} con {@code reloj.ahora()}, {@code put(s)}, {@code gestorSesiones.revocarTokensDe(socio)} e
      * {@code invalidarSesionesDe(socio)} y audita. {@code CanceladorReservasPorBaja} cancela las reservas futuras
      * en la misma transacción (RN-16): si una cancelación falla, la baja se revierte.
      *
@@ -240,7 +269,7 @@ public class ServicioSocios {
             fachadaPersistencia.put(grupo);
         }
         socio.desactivar();
-        LocalDateTime ahora = LocalDateTime.now(RelojSistema.ZONA_CLUB);
+        LocalDateTime ahora = reloj.ahora();
         publicadorEventos.publishEvent(new SocioDesactivadoEvento(id, usuario, ahora));
         fachadaPersistencia.put(socio);
         gestorSesiones.revocarTokensDe(socio);
@@ -289,6 +318,33 @@ public class ServicioSocios {
         Usuario usuario = usuarioActual.obtener();
         controlAcceso.verificar(usuario, Permiso.GESTIONAR_SOCIOS);
         return fachadaPersistencia.buscar(new SociosPorCriterio(criterio.getTexto(), criterio.getEstado()));
+    }
+
+    /**
+     * Identificadores de los socios de la lista que son titulares de su grupo: obtiene cada grupo por
+     * {@code socio.getIdGrupoFamiliar()} ({@code get(id, GrupoFamiliar)}, una vez por grupo gracias al mapa de
+     * identidad) y pregunta {@code grupo.esTitular(socio)}. Reemplaza la navegación {@code socio.grupoFamiliar} que
+     * usaba la columna «Titular» de P-06.
+     *
+     * <p>Agregado en la versión 7.0 (opción A, S1).
+     *
+     * <p>Permiso: {@code GESTIONAR_SOCIOS}.
+     *
+     * <p>Casos de uso: CU-02, CU-04
+     * @param socios socios ya buscados
+     * @return identificadores de los titulares
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> titularesEntre(List<Socio> socios) {
+        controlAcceso.verificar(usuarioActual.obtener(), Permiso.GESTIONAR_SOCIOS);
+        Set<Long> titulares = new HashSet<>();
+        for (Socio socio : socios) {
+            if (socio.getIdGrupoFamiliar() != null && fachadaPersistencia
+                    .get(socio.getIdGrupoFamiliar(), GrupoFamiliar.class).esTitular(socio)) {
+                titulares.add(socio.getId());
+            }
+        }
+        return titulares;
     }
 
     /**
@@ -385,7 +441,7 @@ public class ServicioSocios {
             long enUso = fachadaPersistencia.contar(new SociosActivosDeCategoria(id));
             if (enUso > 0) {
                 throw new ErrorNegocio("activa", "La categoría está asignada a " + enUso
-                        + " socio(s) activo(s): primero cambie su categoría (CU-02).");
+                        + " socio(s) activo(s): primero cambie la categoría de esos socios.");
             }
         }
         String anterior = resumenCategoria(categoria);
@@ -432,7 +488,8 @@ public class ServicioSocios {
      */
     private GrupoFamiliar grupoDe(Socio socio) {
         return fachadaPersistencia.buscarUno(new GrupoVigenteDeSocio(socio.getId()))
-                .orElse(socio.getGrupoFamiliar());
+                .orElseGet(() -> socio.getIdGrupoFamiliar() == null ? null
+                        : fachadaPersistencia.get(socio.getIdGrupoFamiliar(), GrupoFamiliar.class));
     }
 
     /**

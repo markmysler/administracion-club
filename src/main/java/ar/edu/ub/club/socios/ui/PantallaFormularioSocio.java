@@ -2,7 +2,7 @@ package ar.edu.ub.club.socios.ui;
 
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.compartido.ui.PantallaBase;
-import ar.edu.ub.club.socios.aplicacion.DatosSocio;
+import ar.edu.ub.club.socios.dominio.DatosSocio;
 import java.util.List;
 
 /**

@@ -7,7 +7,7 @@ import ar.edu.ub.club.accesos.aplicacion.SesionUsuario;
  * cerrar la sesión del servidor (Protected Variations). La implementa {@code RegistroSesionVaadin}; en las pruebas
  * se reemplaza por un doble.
  *
- * <p>Casos de uso: CU-11, CU-12
+ * <p>Casos de uso: CU-11, CU-12, CU-15, CU-17
  */
 public interface RegistroSesionWeb {
 
@@ -22,10 +22,15 @@ public interface RegistroSesionWeb {
     void iniciar(SesionUsuario sesion);
 
     /**
-     * Ejecuta {@code SecurityContextLogoutHandler}, invalida la sesión HTTP y la {@code VaadinSession} y borra la
-     * cookie remember-me.
+     * Lleva el navegador a P-01 con el aviso indicado ({@code aviso.ruta()}), ejecuta
+     * {@code SecurityContextLogoutHandler}, invalida la sesión HTTP y la {@code VaadinSession} y borra la cookie
+     * remember-me.
      *
-     * <p>Casos de uso: CU-12
+     * <p>Cambio 7.0: recibe el aviso que muestra P-01 («Sesión cerrada» en CU-12 y CU-15, «Su cuenta fue
+     * desactivada» en CU-17).
+     *
+     * <p>Casos de uso: CU-12, CU-15, CU-17
+     * @param aviso aviso que muestra P-01 al llegar
      */
-    void cerrar();
+    void cerrar(AvisoInicioSesion aviso);
 }

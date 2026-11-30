@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import ar.edu.ub.club.compartido.dominio.Dinero;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
-import ar.edu.ub.club.socios.aplicacion.DatosSocio;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 

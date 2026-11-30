@@ -90,7 +90,7 @@ public class ConsultasReportes {
      * Indicadores del panel (pasos 3 a 7 de CU-40, sec_cu40): {@code buscarUno(ReservasEntre(hoy, hoy))}, {@code
      * buscarUno(ReservasEntre(inicioSemana, finSemana))}, {@code buscarUno(RecaudacionEntre(inicioMes, hoy))}, {@code
      * buscarUno(CuotasPagadasEntre(inicioMes, hoy))}, {@code buscarUno(SociosActivos())}, {@code
-     * buscarUno(CuotasEnEstado("Pendiente"))}, {@code buscarUno(CuotasEnEstado("VENCIDA"))} y {@code
+     * buscarUno(CuotasEnEstado(EstadoCuotaPendiente.codigo()))}, {@code buscarUno(CuotasEnEstado("VENCIDA"))} y {@code
      * buscar(CanchasMasUsadas(inicioMes, hoy, 5))}. La semana va de lunes a domingo.
      *
      * <p>Casos de uso: CU-40

@@ -35,8 +35,8 @@ public class MenuReservas implements ProveedorOpcionesMenu {
     @Override
     public List<OpcionMenu> opciones() {
         return List.of(
-                new OpcionMenu("Turnos disponibles", "turnos", Permiso.CONSULTAR_DISPONIBILIDAD, "Reservas", 10),
-                new OpcionMenu("Mis reservas", "mis-reservas", Permiso.GESTIONAR_RESERVAS_PROPIAS, "Reservas", 20),
-                new OpcionMenu("Reservas del club", "reservas-club", Permiso.GESTIONAR_RESERVAS_CLUB, "Reservas", 30));
+                new OpcionMenu("Turnos disponibles", "turnos", Permiso.CONSULTAR_DISPONIBILIDAD, "Reservas", 20),
+                new OpcionMenu("Mis reservas", "mis-reservas", Permiso.GESTIONAR_RESERVAS_PROPIAS, "Reservas", 21),
+                new OpcionMenu("Reservas del club", "reservas-club", Permiso.GESTIONAR_RESERVAS_CLUB, "Reservas", 22));
     }
 }

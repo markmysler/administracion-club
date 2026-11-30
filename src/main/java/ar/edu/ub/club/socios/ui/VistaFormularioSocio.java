@@ -5,7 +5,7 @@ import ar.edu.ub.club.compartido.ui.DisposicionPrincipal;
 import ar.edu.ub.club.compartido.ui.FormularioEntidad;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.compartido.ui.VistaProtegida;
-import ar.edu.ub.club.socios.aplicacion.DatosSocio;
+import ar.edu.ub.club.socios.dominio.DatosSocio;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.customfield.CustomField;
@@ -41,6 +41,27 @@ import java.util.Objects;
 @PageTitle("Formulario de socio")
 public class VistaFormularioSocio extends VistaProtegida implements PantallaFormularioSocio {
 
+    /** Formato de nombre y apellido: de 1 a 60 letras, espacios, apóstrofos o guiones (07A, P-07). */
+    private static final String PATRON_NOMBRE = "^[\\p{L} '\\-]{1,60}$";
+
+    /** Mensaje de nombre o apellido inválido ({@code %s}: «nombre» o «apellido»). */
+    private static final String MENSAJE_NOMBRE =
+            "El %s solo admite letras, espacios, apóstrofo y guion (hasta 60 caracteres).";
+
+    /** Formato del teléfono: hasta 30 dígitos, espacios, «+» o guiones (07A, P-07). */
+    private static final String PATRON_TELEFONO = "^[0-9 +\\-]{1,30}$";
+
+    /** Mensaje de teléfono inválido. */
+    private static final String MENSAJE_TELEFONO =
+            "El teléfono solo admite dígitos, espacios, «+» y guion (hasta 30 caracteres).";
+
+    /** Formato del nombre de usuario: de 4 a 50 letras, dígitos, puntos o guiones (07A, P-07). */
+    private static final String PATRON_USERNAME = "^[\\p{L}0-9.\\-]{4,50}$";
+
+    /** Mensaje de nombre de usuario inválido. */
+    private static final String MENSAJE_USERNAME =
+            "El nombre de usuario debe tener de 4 a 50 caracteres: letras, dígitos, punto y guion.";
+
     /** Presentador de la pantalla. */
     private final PresentadorFormularioSocio presentador;
 
@@ -74,19 +95,36 @@ public class VistaFormularioSocio extends VistaProtegida implements PantallaForm
         formulario.vincular(new TextField("DNI"), "dni",
                 List.of(new RegexpValidator("El DNI debe tener 7 u 8 dígitos.", "^[0-9]{7,8}$")));
         formulario.vincular(new TextField("Nombre"), "nombre",
-                List.of(new StringLengthValidator("El nombre es obligatorio.", 1, 60)));
+                List.of(new StringLengthValidator("El nombre es obligatorio.", 1, 60),
+                        new RegexpValidator(MENSAJE_NOMBRE.formatted("nombre"), PATRON_NOMBRE)));
         formulario.vincular(new TextField("Apellido"), "apellido",
-                List.of(new StringLengthValidator("El apellido es obligatorio.", 1, 60)));
+                List.of(new StringLengthValidator("El apellido es obligatorio.", 1, 60),
+                        new RegexpValidator(MENSAJE_NOMBRE.formatted("apellido"), PATRON_NOMBRE)));
         DatePicker nacimiento = new DatePicker("Fecha de nacimiento");
         formulario.vincular(nacimiento, "fechaNacimiento",
                 List.of(com.vaadin.flow.data.binder.Validator.from(Objects::nonNull,
                         "La fecha de nacimiento es obligatoria.")));
-        formulario.vincular(new TextField("Teléfono"), "telefono", List.of());
-        formulario.vincular(new TextField("Dirección"), "direccion", List.of());
-        formulario.vincular(email, "email", List.of(new EmailValidator("El correo no tiene un formato válido.")));
+        formulario.vincular(new TextField("Teléfono"), "telefono", List.of(com.vaadin.flow.data.binder.Validator
+                .<String>from(v -> v == null || v.isBlank() || v.trim().matches(PATRON_TELEFONO), MENSAJE_TELEFONO)));
+        TextField direccion = new TextField("Dirección");
+        direccion.setMaxLength(150);
+        formulario.vincular(direccion, "direccion",
+                List.of(new StringLengthValidator("La dirección admite hasta 150 caracteres.", 0, 150)));
+        email.setMaxLength(120);
+        EmailValidator formatoCorreo = new EmailValidator("El correo no tiene un formato válido.");
+        StringLengthValidator largoCorreo = new StringLengthValidator("El correo admite hasta 120 caracteres.", 0, 120);
+        com.vaadin.flow.data.binder.Validator<String> correoSiVisible = (v, c) -> {
+            if (!email.isVisible()) {
+                return com.vaadin.flow.data.binder.ValidationResult.ok();
+            }
+            com.vaadin.flow.data.binder.ValidationResult formato = formatoCorreo.apply(v, c);
+            return formato.isError() ? formato : largoCorreo.apply(v, c);
+        };
+        formulario.vincular(email, "email", List.of(correoSiVisible));
         formulario.vincular(categoria, "idCategoria",
                 List.of(com.vaadin.flow.data.binder.Validator.from(Objects::nonNull, "Debe elegir una categoría.")));
-        formulario.vincular(username, "username", List.of());
+        formulario.vincular(username, "username", List.of(com.vaadin.flow.data.binder.Validator.<String>from(
+                v -> !username.isVisible() || (v != null && v.trim().matches(PATRON_USERNAME)), MENSAJE_USERNAME)));
         formulario.vincular(claveInicial, "claveInicial", List.of());
         formulario.alEnviar(presentador::alGuardar);
         Button cancelar = new Button("Cancelar", e -> presentador.alCancelar());
@@ -140,8 +178,9 @@ public class VistaFormularioSocio extends VistaProtegida implements PantallaForm
     }
 
     /**
-     * Carga los datos en el formulario; en la modificación oculta usuario, correo y contraseña (se modifican con
-     * CU-15).
+     * Carga los datos en el formulario; en la modificación oculta usuario, correo y contraseña (el grupo «Cuenta de
+     * acceso» no se muestra, 07A P-07 modificación; se modifican con CU-15). Con el correo oculto sus validadores no
+     * se aplican, para que no impidan guardar.
      *
      * <p>Casos de uso: CU-01, CU-02, CU-16
      * @param datos datos a mostrar
@@ -152,7 +191,7 @@ public class VistaFormularioSocio extends VistaProtegida implements PantallaForm
         titulo.setText(esAlta ? "Registrar socio" : "Modificar socio");
         username.setVisible(esAlta);
         claveInicial.setVisible(esAlta);
-        email.setReadOnly(!esAlta);
+        email.setVisible(esAlta);
         formulario.cargar(datos);
         formulario.setVisible(true);
     }

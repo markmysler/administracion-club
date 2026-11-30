@@ -1,5 +1,6 @@
 package ar.edu.ub.club.reportes.ui;
 
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
 import ar.edu.ub.club.recursos.aplicacion.ServicioRecursos;
@@ -10,6 +11,7 @@ import ar.edu.ub.club.reportes.aplicacion.ServicioReportes;
 import ar.edu.ub.club.reportes.aplicacion.TipoReporte;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -29,6 +31,9 @@ public class PresentadorReporteUsoCanchas extends PresentadorBase<PantallaReport
     /** Fachada de reportes. */
     private final ServicioReportes servicioReportes;
 
+    /** Reloj del club: fecha de hoy para el período inicial de la vista (MODELO §12.4, punto 10). */
+    private final Reloj reloj;
+
     /** Último filtro con que se generó el reporte en pantalla ({@code null} si todavía no se generó). */
     private FiltroReporte ultimoFiltro;
 
@@ -38,10 +43,26 @@ public class PresentadorReporteUsoCanchas extends PresentadorBase<PantallaReport
      * <p>Casos de uso: CU-38
      * @param servicioRecursos fachada de recursos
      * @param servicioReportes fachada de reportes
+     * @param reloj fecha actual del club ({@code Reloj.hoy()}); agregado en la versión 7.0 (MODELO §12.4, punto 10)
      */
-    public PresentadorReporteUsoCanchas(ServicioRecursos servicioRecursos, ServicioReportes servicioReportes) {
+    public PresentadorReporteUsoCanchas(ServicioRecursos servicioRecursos, ServicioReportes servicioReportes,
+                                        Reloj reloj) {
         this.servicioRecursos = servicioRecursos;
         this.servicioReportes = servicioReportes;
+        this.reloj = reloj;
+    }
+
+    /**
+     * Fecha actual del club ({@code Reloj.hoy()}), que la vista usa para el período inicial (mes en curso); así la vista no depende del
+     * reloj del sistema ni guarda servicios.
+     *
+     * <p>Agregado en la versión 7.0 (MODELO §12.4, punto 10).
+     *
+     * <p>Casos de uso: CU-38
+     * @return fecha de hoy en la zona del club
+     */
+    public LocalDate hoy() {
+        return reloj.hoy();
     }
 
     /**

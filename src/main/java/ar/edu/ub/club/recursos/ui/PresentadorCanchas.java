@@ -2,6 +2,7 @@ package ar.edu.ub.club.recursos.ui;
 
 import ar.edu.ub.club.compartido.dominio.ResultadoBaja;
 import ar.edu.ub.club.compartido.dominio.ResumenReserva;
+import ar.edu.ub.club.compartido.excepciones.ConcurrenciaException;
 import ar.edu.ub.club.compartido.excepciones.ConfirmacionRequeridaException;
 import ar.edu.ub.club.compartido.excepciones.ErrorNegocio;
 import ar.edu.ub.club.compartido.ui.FilaResumenReserva;
@@ -19,7 +20,8 @@ import java.util.List;
  * advertencia. Patrón MVP (Vista Pasiva): recibe los eventos de {@code VistaCanchas}, llama a
  * {@code ServicioRecursos} dentro de {@code ejecutar}/{@code consultar} y convierte las entidades en
  * {@code FilaCancha} y {@code OpcionSeleccion}. Redefine el gancho {@code alRequerirConfirmacion} (Template Method
- * de {@code PresentadorBase}) para el cambio de deporte con reservas futuras (CU-22 FA6).
+ * de {@code PresentadorBase}) para el cambio de deporte con reservas futuras (CU-22 FA6) y {@code alConflicto} para
+ * repetir el primer paso de la baja ante un cambio concurrente (CU-23).
  *
  * <p>Casos de uso: CU-21, CU-22, CU-23
  */
@@ -35,6 +37,9 @@ public class PresentadorCanchas extends PresentadorBase<PantallaCanchas> {
 
     /** Deporte por el que está filtrada la grilla (null = todos); se conserva al recargar después de guardar. */
     private Long idDeporteFiltrado;
+
+    /** Cancha cuya desactivación se está confirmando (segundo paso); null fuera de esa llamada. */
+    private Long idCanchaEnBaja;
 
     /**
      * Crea el presentador con la fachada (inyección por constructor).
@@ -131,13 +136,18 @@ public class PresentadorCanchas extends PresentadorBase<PantallaCanchas> {
 
     /**
      * {@code ServicioRecursos.desactivarCancha(idCancha, true)}; recarga la grilla e informa la cantidad de
-     * reservas canceladas (paso 10).
+     * reservas canceladas (paso 10). Ante {@code ConcurrenciaException}, {@code alConflicto} repite el primer paso.
      *
      * <p>Casos de uso: CU-23
      * @param idCancha cancha a desactivar
      */
     public void alConfirmarDesactivacion(Long idCancha) {
-        consultar(() -> servicioRecursos.desactivarCancha(idCancha, true)).ifPresent(this::informarBaja);
+        idCanchaEnBaja = idCancha;
+        try {
+            consultar(() -> servicioRecursos.desactivarCancha(idCancha, true)).ifPresent(this::informarBaja);
+        } finally {
+            idCanchaEnBaja = null;
+        }
     }
 
     /**
@@ -150,6 +160,26 @@ public class PresentadorCanchas extends PresentadorBase<PantallaCanchas> {
     @Override
     protected void alRequerirConfirmacion(ConfirmacionRequeridaException ex) {
         pantalla.pedirConfirmacionCambio(filas(ex.getReservasAfectadas()));
+    }
+
+    /**
+     * Gancho de {@code PresentadorBase}: si al confirmar la desactivación los datos cambiaron
+     * ({@code ConcurrenciaException}, flujo Falla al guardar la baja), muestra el texto por omisión, recarga la
+     * grilla y repite el primer paso ({@code alDesactivar}) para pedir la confirmación con la lista actualizada de
+     * reservas.
+     *
+     * <p>Casos de uso: CU-23
+     * @param ex excepción de concurrencia
+     */
+    @Override
+    protected void alConflicto(ConcurrenciaException ex) {
+        super.alConflicto(ex);
+        if (idCanchaEnBaja != null) {
+            Long idCancha = idCanchaEnBaja;
+            idCanchaEnBaja = null;
+            cargar(idDeporteFiltrado);
+            alDesactivar(idCancha);
+        }
     }
 
     /**

@@ -127,6 +127,15 @@ public abstract class Reporte {
     }
 
     /**
+     * Tipo de reporte que implementa la subclase; {@code ServicioReportes} arma con él su mapa {@code reportes}, así un
+     * reporte nuevo se agrega con una subclase (bean) sin cambiar la fachada.
+     *
+     * <p>Casos de uso: CU-38, CU-39
+     * @return tipo del reporte
+     */
+    public abstract TipoReporte tipo();
+
+    /**
      * Gancho del paso 7: título del reporte.
      *
      * <p>Agregado en la implementación: el diseño no dice de dónde toma {@code armarResultado} el título.

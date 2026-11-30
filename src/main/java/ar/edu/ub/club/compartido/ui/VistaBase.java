@@ -4,6 +4,8 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.router.Location;
+import com.vaadin.flow.router.QueryParameters;
 import java.util.Optional;
 
 /**
@@ -77,14 +79,47 @@ public abstract class VistaBase extends Composite<VerticalLayout> implements Pan
     }
 
     /**
-     * Navega con {@code UI.getCurrent().navigate(ruta)}.
+     * Navega a la ruta con {@code navegar(ruta)}: admite parámetros de consulta ({@code pagos?periodo=2026-10}).
      *
      * <p>Casos de uso: todos
-     * @param ruta ruta destino
+     * @param ruta ruta destino, con o sin parámetros de consulta
      */
     @Override
     public void navegarA(String ruta) {
-        UI.getCurrent().navigate(ruta);
+        navegar(ruta);
+    }
+
+    /**
+     * Navega con {@code UI.getCurrent().navigate(ubicacion.getPath(), ubicacion.getQueryParameters())}, donde
+     * {@code ubicacion = destino(ruta)}. Lo usan {@code VistaBase} y {@code DialogoBase}.
+     *
+     * <p>Cambio 7.0: antes se llamaba a {@code UI.navigate(String)}, que en Vaadin 24 toma toda la cadena como camino
+     * y descarta la consulta; por eso P-25 → P-28 ({@code pagos?periodo=…}, CU-05 y CU-37) no filtraba por período.
+     *
+     * <p>Casos de uso: todos
+     * @param ruta ruta destino, con o sin parámetros de consulta
+     */
+    static void navegar(String ruta) {
+        Location ubicacion = destino(ruta);
+        UI.getCurrent().navigate(ubicacion.getPath(), ubicacion.getQueryParameters());
+    }
+
+    /**
+     * Separa la ruta del texto de consulta: {@code "pagos?periodo=2026-10"} → camino {@code pagos} y parámetro
+     * {@code periodo=2026-10}.
+     *
+     * <p>Agregado en la versión 7.0.
+     *
+     * <p>Casos de uso: todos
+     * @param ruta ruta destino, con o sin parámetros de consulta
+     * @return ubicación con camino y parámetros
+     */
+    static Location destino(String ruta) {
+        int consulta = ruta.indexOf('?');
+        if (consulta < 0) {
+            return new Location(ruta, QueryParameters.empty());
+        }
+        return new Location(ruta.substring(0, consulta), QueryParameters.fromString(ruta.substring(consulta + 1)));
     }
 
     /**

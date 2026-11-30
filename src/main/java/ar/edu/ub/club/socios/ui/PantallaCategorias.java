@@ -31,4 +31,12 @@ public interface PantallaCategorias extends PantallaBase {
      * @param idCategoria valor de {@code idCategoria}
      */
     void editar(DatosCategoria datos, Long idCategoria);
+
+    /**
+     * Vuelve a marcar la casilla «Activa» del formulario abierto: la categoría no se pudo desactivar porque está
+     * asignada a socios activos (CU-06 flujo Categoría en uso, 07A P-10).
+     *
+     * <p>Casos de uso: CU-06
+     */
+    void marcarActiva();
 }

@@ -1,6 +1,5 @@
 package ar.edu.ub.club.pagos.ui;
 
-import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
 import ar.edu.ub.club.compartido.ui.DisposicionPrincipal;
 import ar.edu.ub.club.compartido.ui.FiltroFechas;
@@ -30,6 +29,7 @@ import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteParameters;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Vista de la pantalla P-28 Pagos y comprobantes (MVP Vista Pasiva, sin lógica): filtros (período de fechas con {@code
@@ -92,7 +92,7 @@ public class VistaPagosComprobantes extends VistaProtegida implements PantallaPa
     public VistaPagosComprobantes(PresentadorPagosComprobantes presentador) {
         this.presentador = presentador;
         presentador.vincular(this);
-        LocalDate hoy = LocalDate.now(RelojSistema.ZONA_CLUB);
+        LocalDate hoy = presentador.hoy();
         fechas.fijar(hoy.minusMonths(12), hoy);
         periodo.setPattern("\\d{4}-(0[1-9]|1[0-2])");
         periodo.setPlaceholder("AAAA-MM");
@@ -150,7 +150,8 @@ public class VistaPagosComprobantes extends VistaProtegida implements PantallaPa
     }
 
     /**
-     * Al entrar toma el parámetro {@code periodo} (si viene de P-25) y carga con el filtro inicial (paso 1).
+     * Al entrar toma el parámetro {@code periodo} (si viene de P-25) y carga con el filtro inicial (paso 1) con
+     * {@code presentador.cargarInicial(filtro)}.
      *
      * <p>Casos de uso: CU-05, CU-37
      * @param parametros parámetros de ruta (sin uso)
@@ -163,7 +164,7 @@ public class VistaPagosComprobantes extends VistaProtegida implements PantallaPa
             periodo.setValue(p.get(0));
             fechas.fijar(null, null);
         }
-        alFiltrar();
+        leerFiltro().ifPresent(presentador::cargarInicial);
     }
 
     /**
@@ -173,17 +174,28 @@ public class VistaPagosComprobantes extends VistaProtegida implements PantallaPa
      * <p>Casos de uso: CU-05, CU-37
      */
     private void alFiltrar() {
+        leerFiltro().ifPresent(presentador::cargar);
+    }
+
+    /**
+     * Arma el {@code FiltroPagos} con los campos del filtro; vacío si el período o el rango de fechas no tienen
+     * formato válido ({@code FiltroFechas} marca el error).
+     *
+     * <p>Casos de uso: CU-05, CU-37
+     * @return filtro leído, o vacío si el formato no es válido
+     */
+    private Optional<FiltroPagos> leerFiltro() {
         if (periodo.isInvalid()) {
-            return;
+            return Optional.empty();
         }
-        fechas.valor().ifPresent(rango -> {
+        return fechas.valor().map(rango -> {
             FiltroPagos filtro = new FiltroPagos();
             filtro.setDesde(rango.desde());
             filtro.setHasta(rango.hasta());
             filtro.setPeriodo(periodo.getValue().isBlank() ? null : periodo.getValue());
             filtro.setEstado(estado.getValue());
             filtro.setIdGrupo(grupo.getValue() == null ? null : grupo.getValue().idGrupo());
-            presentador.cargar(filtro);
+            return filtro;
         });
     }
 

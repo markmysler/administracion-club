@@ -29,7 +29,7 @@ public class MenuAgenda implements ProveedorOpcionesMenu {
     @Override
     public List<OpcionMenu> opciones() {
         return List.of(
-                new OpcionMenu("Disponibilidad del club", "agenda/disponibilidad", Permiso.CONFIGURAR_AGENDA, AREA, 30),
-                new OpcionMenu("Reglas de reserva", "agenda/reglas", Permiso.CONFIGURAR_AGENDA, AREA, 40));
+                new OpcionMenu("Disponibilidad del club", "agenda/disponibilidad", Permiso.CONFIGURAR_AGENDA, AREA, 12),
+                new OpcionMenu("Reglas de reserva", "agenda/reglas", Permiso.CONFIGURAR_AGENDA, AREA, 13));
     }
 }

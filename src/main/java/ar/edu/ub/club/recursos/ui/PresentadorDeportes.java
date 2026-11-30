@@ -1,6 +1,7 @@
 package ar.edu.ub.club.recursos.ui;
 
 import ar.edu.ub.club.compartido.dominio.ResultadoBaja;
+import ar.edu.ub.club.compartido.excepciones.ConcurrenciaException;
 import ar.edu.ub.club.compartido.ui.FilaResumenReserva;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
 import ar.edu.ub.club.recursos.aplicacion.DatosDeporte;
@@ -18,7 +19,8 @@ import java.util.Optional;
  * Presentador de la pantalla P-15: Listado de deportes con alta, edición y desactivación con advertencia.
  * Patrón MVP (Vista Pasiva): recibe los eventos de {@code VistaDeportes}, llama a {@code ServicioRecursos}
  * dentro de {@code ejecutar}/{@code consultar} (que traducen las excepciones a mensajes) y convierte las
- * entidades en {@code FilaDeporte}. No usa tipos de Vaadin.
+ * entidades en {@code FilaDeporte}. Redefine el gancho {@code alConflicto} para repetir el primer paso de la baja
+ * ante un cambio concurrente (CU-20). No usa tipos de Vaadin.
  *
  * <p>Casos de uso: CU-18, CU-19, CU-20
  */
@@ -28,6 +30,9 @@ public class PresentadorDeportes extends PresentadorBase<PantallaDeportes> {
 
     /** Fachada del módulo recursos. */
     private final ServicioRecursos servicioRecursos;
+
+    /** Deporte cuya desactivación se está confirmando (segundo paso); null fuera de esa llamada. */
+    private Long idDeporteEnBaja;
 
     /**
      * Crea el presentador con la fachada (inyección por constructor).
@@ -113,13 +118,38 @@ public class PresentadorDeportes extends PresentadorBase<PantallaDeportes> {
 
     /**
      * {@code ServicioRecursos.desactivarDeporte(idDeporte, true)}; recarga la grilla e informa la cantidad de
-     * reservas canceladas (paso 10).
+     * reservas canceladas (paso 10). Ante {@code ConcurrenciaException}, {@code alConflicto} repite el primer paso.
      *
      * <p>Casos de uso: CU-20
      * @param idDeporte deporte a desactivar
      */
     public void alConfirmarDesactivacion(Long idDeporte) {
-        consultar(() -> servicioRecursos.desactivarDeporte(idDeporte, true)).ifPresent(this::informarBaja);
+        idDeporteEnBaja = idDeporte;
+        try {
+            consultar(() -> servicioRecursos.desactivarDeporte(idDeporte, true)).ifPresent(this::informarBaja);
+        } finally {
+            idDeporteEnBaja = null;
+        }
+    }
+
+    /**
+     * Gancho de {@code PresentadorBase}: si al confirmar la desactivación los datos cambiaron
+     * ({@code ConcurrenciaException}, flujo Falla al guardar la baja), muestra el texto por omisión, recarga la
+     * grilla y repite el primer paso ({@code alDesactivar}) para pedir la confirmación con la lista actualizada de
+     * reservas.
+     *
+     * <p>Casos de uso: CU-20
+     * @param ex excepción de concurrencia
+     */
+    @Override
+    protected void alConflicto(ConcurrenciaException ex) {
+        super.alConflicto(ex);
+        if (idDeporteEnBaja != null) {
+            Long idDeporte = idDeporteEnBaja;
+            idDeporteEnBaja = null;
+            cargar();
+            alDesactivar(idDeporte);
+        }
     }
 
     /**

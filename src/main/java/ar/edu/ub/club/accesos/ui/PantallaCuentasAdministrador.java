@@ -19,4 +19,17 @@ public interface PantallaCuentasAdministrador extends PantallaBase {
      * @param filas filas a mostrar
      */
     void mostrarCuentas(List<FilaCuenta> filas);
+
+    /**
+     * Abre el diálogo «Desactivar cuenta de administrador» (CU-17 paso 5); si es la cuenta de la sesión agrega la
+     * advertencia «Está por desactivar su propia cuenta: se cerrará su sesión». Al confirmar, la vista llama a
+     * {@code alDesactivar(fila.id())}.
+     *
+     * <p>Agregado en la versión 7.0.
+     *
+     * <p>Casos de uso: CU-17
+     * @param fila cuenta elegida
+     * @param propia true si es la cuenta de la sesión actual
+     */
+    void pedirConfirmacionDesactivacion(FilaCuenta fila, boolean propia);
 }

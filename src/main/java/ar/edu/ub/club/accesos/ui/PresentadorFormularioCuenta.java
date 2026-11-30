@@ -20,6 +20,9 @@ public class PresentadorFormularioCuenta extends PresentadorBase<PantallaFormula
     /** Fachada del módulo accesos. */
     private final ServicioAccesos servicioAccesos;
 
+    /** Cierre de la sesión web cuando el administrador modifica su propia cuenta (CU-15, versión 7.0). */
+    private final RegistroSesionWeb registroSesion;
+
     /** Cuenta que se modifica; {@code null} en el alta. */
     private Long idUsuario;
 
@@ -28,9 +31,11 @@ public class PresentadorFormularioCuenta extends PresentadorBase<PantallaFormula
      *
      * <p>Casos de uso: CU-14, CU-15, CU-16
      * @param servicioAccesos fachada de accesos
+     * @param registroSesion registro de la sesión web (cierre al modificar la propia cuenta)
      */
-    public PresentadorFormularioCuenta(ServicioAccesos servicioAccesos) {
+    public PresentadorFormularioCuenta(ServicioAccesos servicioAccesos, RegistroSesionWeb registroSesion) {
         this.servicioAccesos = servicioAccesos;
+        this.registroSesion = registroSesion;
     }
 
     /**
@@ -66,13 +71,21 @@ public class PresentadorFormularioCuenta extends PresentadorBase<PantallaFormula
 
     /**
      * {@code ServicioAccesos.modificarDatosAcceso(idUsuario, datos)}; vuelve a {@code cuentas}
-     * ({@code sec_cu15_p2.puml}).
+     * ({@code sec_cu15_p2.puml}). Si la cuenta modificada es la de la sesión, la fachada ya cerró sus sesiones: el
+     * presentador cierra la sesión web y lleva a P-01 con «Sesión cerrada» (Observaciones del 07A; cambio 7.0).
      *
      * <p>Casos de uso: CU-15
      * @param datos datos de acceso leídos del formulario
      */
     public void alModificar(DatosAcceso datos) {
+        boolean propia = consultar(servicioAccesos::consultarSesionActual)
+                .map(sesion -> idUsuario != null && idUsuario.equals(sesion.getIdUsuario()))
+                .orElse(false);
         if (ejecutar(() -> servicioAccesos.modificarDatosAcceso(idUsuario, datos))) {
+            if (propia) {
+                registroSesion.cerrar(AvisoInicioSesion.SESION_CERRADA);
+                return;
+            }
             pantalla.mostrarMensaje("Datos de acceso modificados.");
             pantalla.navegarA("cuentas");
         }

@@ -84,15 +84,18 @@ public class RegistroSesionVaadin implements RegistroSesionWeb {
     /**
      * Borra la cookie remember-me, ejecuta {@code SecurityContextLogoutHandler} (limpia el contexto e invalida la
      * sesión HTTP; con ella se destruye la {@code VaadinSession} y sale del {@code SessionRegistry}). Antes pide
-     * al navegador ir a {@code inicio-sesion}, como recomienda Vaadin al cerrar la sesión ({@code sec_cu12.puml}).
+     * al navegador ir a {@code inicio-sesion} con el aviso ({@code aviso.ruta()}), como recomienda Vaadin al cerrar
+     * la sesión ({@code sec_cu12.puml}). La recarga completa evita el recuadro de error técnico que mostraba Vaadin
+     * cuando la sesión se invalidaba mientras la pantalla seguía abierta (CU-17, versión 7.0).
      *
-     * <p>Casos de uso: CU-12
+     * <p>Casos de uso: CU-12, CU-15, CU-17
+     * @param aviso aviso que muestra P-01 al llegar
      */
     @Override
-    public void cerrar() {
+    public void cerrar(AvisoInicioSesion aviso) {
         UI ui = UI.getCurrent();
         if (ui != null) {
-            ui.getPage().setLocation("inicio-sesion");
+            ui.getPage().setLocation(aviso.ruta());
         }
         VaadinServletRequest vaadinRequest = VaadinServletRequest.getCurrent();
         VaadinServletResponse vaadinResponse = VaadinServletResponse.getCurrent();

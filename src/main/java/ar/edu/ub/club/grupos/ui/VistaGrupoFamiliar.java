@@ -26,7 +26,8 @@ import java.util.List;
 
 /**
  * Vista de la pantalla P-11: búsqueda de grupos y detalle del grupo familiar (integrantes, titular e importe de la
- * próxima cuota) con las acciones cambiar titular y quitar integrante (ambas pasan antes por
+ * próxima cuota) con la acción «Ver ficha» de cada integrante (abre P-08, CU-10 pasos 7 y 8), las acciones
+ * cambiar titular y quitar integrante (ambas pasan antes por
  * {@code DialogoConfirmacion}) y asociar un socio a este grupo (busca el socio y abre P-12 con el grupo
  * preseleccionado).
  *
@@ -70,8 +71,14 @@ public class VistaGrupoFamiliar extends VistaProtegida implements PantallaGrupoF
     /** Socios encontrados para asociar. */
     private final TablaDatos<FilaSocio> socios = new TablaDatos<>(FilaSocio.class);
 
+    /** Sección «Asociar un socio a este grupo» (oculta si el grupo no está vigente). */
+    private final VerticalLayout seccionAsociar = new VerticalLayout();
+
     /** Grupo mostrado (para recargar al resolverse P-12). */
     private Long idGrupo;
+
+    /** Último detalle mostrado: decide qué acciones por fila se muestran ({@code FichaGrupo.admite…}). */
+    private FichaGrupo ficha;
 
     /**
      * Arma la búsqueda, el detalle y las acciones y se vincula con el presentador.
@@ -101,8 +108,11 @@ public class VistaGrupoFamiliar extends VistaProtegida implements PantallaGrupoF
         integrantes.agregarColumna("Importe", f -> FormatoUI.dinero(f.importe()));
         integrantes.agregarColumna("Estado", FilaIntegrante::estado);
         integrantes.agregarColumna("Titular", f -> f.esTitular() ? "Sí" : "");
-        integrantes.agregarColumnaAccion("Designar titular", this::confirmarCambioTitular);
-        integrantes.agregarColumnaAccion("Quitar del grupo", this::confirmarQuitar);
+        integrantes.agregarColumnaAccion("Ver ficha", f -> presentador.alVerFicha(f.idSocio()));
+        integrantes.agregarColumnaAccion("Designar titular", this::confirmarCambioTitular,
+                f -> ficha != null && ficha.admiteDesignarTitular(f));
+        integrantes.agregarColumnaAccion("Quitar del grupo", this::confirmarQuitar,
+                f -> ficha != null && ficha.admiteQuitar(f));
         Button buscarSocio = new Button("Buscar socio", e -> {
             CriterioBusquedaSocio criterio = new CriterioBusquedaSocio();
             criterio.setTexto(textoSocio.getValue());
@@ -116,7 +126,9 @@ public class VistaGrupoFamiliar extends VistaProtegida implements PantallaGrupoF
         socios.agregarColumna("Grupo actual", FilaSocio::idGrupo);
         socios.agregarColumnaAccion("Asociar a este grupo", f -> presentador.alElegirSocioParaAsociar(f.id()));
         detalle.setPadding(false);
-        detalle.add(tituloGrupo, datosGrupo, integrantes, new H3("Asociar un socio a este grupo"), asociar, socios);
+        seccionAsociar.setPadding(false);
+        seccionAsociar.add(new H3("Asociar un socio a este grupo"), asociar, socios);
+        detalle.add(tituloGrupo, datosGrupo, integrantes, seccionAsociar);
         detalle.setVisible(false);
         getContent().add(new H2("Grupos familiares"), busqueda, grupos, detalle);
     }
@@ -156,7 +168,10 @@ public class VistaGrupoFamiliar extends VistaProtegida implements PantallaGrupoF
     }
 
     /**
-     * Muestra el detalle del grupo; un grupo no vigente se marca como solo consulta histórica (CU-10 FA2).
+     * Muestra el detalle del grupo; un grupo no vigente se marca como solo consulta histórica (CU-10 FA2) y no
+     * ofrece acciones ni la sección «Asociar un socio». «Designar titular» se muestra solo en integrantes activos
+     * que no son el titular y «Quitar del grupo» solo en no titulares de un grupo con más de un integrante (07A
+     * P-11).
      *
      * <p>Casos de uso: CU-07, CU-08, CU-09, CU-10
      * @param ficha modelo de vista del grupo
@@ -164,10 +179,12 @@ public class VistaGrupoFamiliar extends VistaProtegida implements PantallaGrupoF
     @Override
     public void mostrarGrupo(FichaGrupo ficha) {
         idGrupo = ficha.id();
+        this.ficha = ficha;
         tituloGrupo.setText("Grupo familiar " + ficha.id() + (ficha.vigente() ? "" : " (no vigente: consulta histórica)"));
         datosGrupo.setText("Creado el " + FormatoUI.fecha(ficha.fechaCreacion()) + " · Titular: " + ficha.titular()
                 + " · Importe de la próxima cuota: " + FormatoUI.dinero(ficha.importeProximaCuota()));
         integrantes.mostrar(ficha.integrantes());
+        seccionAsociar.setVisible(ficha.vigente());
         detalle.setVisible(true);
     }
 

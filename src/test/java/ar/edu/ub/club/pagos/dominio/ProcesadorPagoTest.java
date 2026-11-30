@@ -94,7 +94,7 @@ class ProcesadorPagoTest {
     @Test
     void cuotaPagadaNoAdmitePago() {
         Cuota pagada = cuota();
-        pagada.registrarPagoAprobado(null);
+        pagada.registrarPagoAprobado();
         assertThrows(ErrorNegocio.class, () -> new ProcesadorPagoManual(fachada)
                 .registrar(pagada, new DatosPago(Dinero.de("40000"), AHORA, null, null, null)));
         verify(fachada, never()).put(any());

@@ -5,6 +5,7 @@ import ar.edu.ub.club.compartido.ui.FilaResumenReserva;
 import ar.edu.ub.club.cuotas.ui.FilaCuota;
 import ar.edu.ub.club.grupos.dominio.GrupoFamiliar;
 import ar.edu.ub.club.grupos.ui.FilaIntegrante;
+import ar.edu.ub.club.pagos.dominio.Pago;
 import ar.edu.ub.club.pagos.ui.FilaPago;
 import ar.edu.ub.club.socios.aplicacion.FichaSocio;
 import ar.edu.ub.club.socios.dominio.Socio;
@@ -36,20 +37,22 @@ import java.util.List;
  * @param integrantes integrantes del grupo
  * @param cuotas cuotas del grupo (de la más reciente a la más antigua)
  * @param reservasFuturas reservas futuras confirmadas del socio
- * @param pagos pagos del grupo (vacía: {@code FichaSocio} no los trae; se consultan en P-28)
+ * @param pagos pagos del grupo, del más reciente al más antiguo (CU-04 paso 8)
  * @param saldo saldo a favor del grupo
  */
 public record DetalleSocio(Long id, String dni, String nombre, String apellido, LocalDate fechaNacimiento, String telefono, String direccion, String email, String username, String categoria, String estado, LocalDate fechaAlta, Long idGrupo, List<FilaIntegrante> integrantes, List<FilaCuota> cuotas, List<FilaResumenReserva> reservasFuturas, List<FilaPago> pagos, Dinero saldo) {
 
     /**
-     * Construye el modelo desde la ficha que devuelve {@code ServicioSocios.consultarSocio}. Las cuotas se
+     * Construye el modelo desde la ficha que devuelve {@code ServicioSocios.consultarSocio} y los pagos del grupo
+     * que devuelve {@code ServicioPagos.consultarPagos} ({@code FilaPago.desde}, CU-04 paso 8). Las cuotas se
      * muestran sin acción de pago online (la ficha es del administrador).
      *
      * <p>Casos de uso: CU-02, CU-03, CU-04, CU-07
      * @param ficha ficha del socio
+     * @param pagos pagos del grupo del socio (del más reciente al más antiguo)
      * @return modelo de vista
      */
-    public static DetalleSocio desde(FichaSocio ficha) {
+    public static DetalleSocio desde(FichaSocio ficha, List<Pago> pagos) {
         Socio socio = ficha.getSocio();
         GrupoFamiliar grupo = ficha.getGrupo();
         List<FilaIntegrante> integrantes = grupo.getIntegrantes().stream()
@@ -59,6 +62,7 @@ public record DetalleSocio(Long id, String dni, String nombre, String apellido, 
         return new DetalleSocio(socio.getId(), socio.getDni(), socio.getNombre(), socio.getApellido(),
                 socio.getFechaNacimiento(), socio.getTelefono(), socio.getDireccion(), socio.getEmail(),
                 socio.getUsername(), socio.getCategoria().getNombre(), socio.getEstado().name(), socio.getFechaAlta(),
-                grupo.getId(), integrantes, cuotas, reservas, List.of(), grupo.saldoAFavor());
+                grupo.getId(), integrantes, cuotas, reservas, pagos.stream().map(FilaPago::desde).toList(),
+                grupo.saldoAFavor());
     }
 }

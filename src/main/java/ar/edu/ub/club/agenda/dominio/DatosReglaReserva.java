@@ -1,6 +1,4 @@
-package ar.edu.ub.club.agenda.aplicacion;
-
-import ar.edu.ub.club.agenda.dominio.ReglaReserva;
+package ar.edu.ub.club.agenda.dominio;
 
 /**
  * Objeto de comando de P-18 (CU-25) con los seis parámetros de reserva; lo vincula el {@code Binder} del
@@ -8,7 +6,8 @@ import ar.edu.ub.club.agenda.dominio.ReglaReserva;
  * {@code ReglaReserva.modificar} (Information Expert). Los nombres de propiedad son los campos que marca
  * {@code ErrorNegocio}.
  *
- * <p>Objeto de comando o de datos de la capa de aplicación.
+ * <p>Objeto de comando del dominio: está junto a {@code ReglaReserva}, que lo recibe en
+ * {@code modificar}, para que el dominio no dependa de la capa de aplicación.
  *
  * <p>Casos de uso: CU-25
  */

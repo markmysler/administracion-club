@@ -28,4 +28,12 @@ public interface PantallaModificarReserva extends PantallaBase {
      * @param filas turnos
      */
     void mostrarTurnos(List<FilaTurno> filas);
+
+    /**
+     * Vuelve a P-22 y muestra el detalle de la reserva modificada (CU-32 paso 16).
+     *
+     * <p>Casos de uso: CU-32
+     * @param idReserva reserva modificada
+     */
+    void volverConDetalle(Long idReserva);
 }
