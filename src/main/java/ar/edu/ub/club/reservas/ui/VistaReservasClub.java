@@ -125,7 +125,7 @@ public class VistaReservasClub extends VistaProtegida implements PantallaReserva
      */
     @Override
     protected void alEntrar(RouteParameters parametros, QueryParameters consulta) {
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = presentador.hoy();
         fechas.fijar(hoy, hoy);
         FiltroReservas delDia = new FiltroReservas();
         delDia.setDesde(hoy);

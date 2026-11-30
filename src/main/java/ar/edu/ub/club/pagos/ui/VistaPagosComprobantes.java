@@ -1,6 +1,5 @@
 package ar.edu.ub.club.pagos.ui;
 
-import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
 import ar.edu.ub.club.compartido.ui.DisposicionPrincipal;
 import ar.edu.ub.club.compartido.ui.FiltroFechas;
@@ -93,7 +92,7 @@ public class VistaPagosComprobantes extends VistaProtegida implements PantallaPa
     public VistaPagosComprobantes(PresentadorPagosComprobantes presentador) {
         this.presentador = presentador;
         presentador.vincular(this);
-        LocalDate hoy = LocalDate.now(RelojSistema.ZONA_CLUB);
+        LocalDate hoy = presentador.hoy();
         fechas.fijar(hoy.minusMonths(12), hoy);
         periodo.setPattern("\\d{4}-(0[1-9]|1[0-2])");
         periodo.setPlaceholder("AAAA-MM");

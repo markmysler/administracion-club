@@ -19,7 +19,7 @@ import ar.edu.ub.club.agenda.dominio.EstadoTurno;
 import ar.edu.ub.club.agenda.dominio.ReglaReserva;
 import ar.edu.ub.club.agenda.dominio.Turno;
 import ar.edu.ub.club.agenda.dominio.TurnoDisponible;
-import ar.edu.ub.club.compartido.dominio.RelojSistema;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.seguridad.ControlAcceso;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
 import ar.edu.ub.club.cuotas.dominio.Cuota;
@@ -68,6 +68,9 @@ class PresentadorDisponibilidadCanchasTest {
     /** Pantalla simulada. */
     private PantallaDisponibilidadCanchas pantalla;
 
+    /** Fecha de hoy que devuelve el reloj del club simulado. */
+    private static final LocalDate HOY = LocalDate.of(2026, 11, 20);
+
     /** Presentador bajo prueba. */
     private PresentadorDisponibilidadCanchas presentador;
 
@@ -84,8 +87,10 @@ class PresentadorDisponibilidadCanchasTest {
         controlAcceso = mock(ControlAcceso.class);
         pantalla = mock(PantallaDisponibilidadCanchas.class);
         reservas = mock(ServicioReservas.class);
+        Reloj reloj = mock(Reloj.class);
+        when(reloj.hoy()).thenReturn(HOY);
         presentador = new PresentadorDisponibilidadCanchas(recursos, agenda, socios, reservas,
-                mock(UsuarioActual.class), controlAcceso);
+                mock(UsuarioActual.class), controlAcceso, reloj);
         presentador.vincular(pantalla);
     }
 
@@ -140,7 +145,7 @@ class PresentadorDisponibilidadCanchasTest {
 
     /**
      * Al cargar, el combo de canchas trae solo las del primer deporte activo y el calendario va de hoy a hoy +
-     * anticipación máxima.
+     * anticipación máxima, con «hoy» tomado del reloj del club inyectado (MODELO §12.4, punto 10).
      *
      * <p>Casos de uso: CU-26
      */
@@ -166,8 +171,7 @@ class PresentadorDisponibilidadCanchasTest {
         verify(pantalla).mostrarFiltros(deportes.capture(), canchas.capture());
         assertEquals(List.of(2L, 3L), deportes.getValue().stream().map(OpcionSeleccion::id).toList());
         assertEquals(List.of(10L), canchas.getValue().stream().map(OpcionSeleccion::id).toList());
-        LocalDate hoy = LocalDate.now(RelojSistema.ZONA_CLUB);
-        verify(pantalla).mostrarRangoCalendario(hoy, hoy.plusDays(14));
+        verify(pantalla).mostrarRangoCalendario(HOY, LocalDate.of(2026, 12, 4));
     }
 
     /**

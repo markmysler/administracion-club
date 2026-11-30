@@ -6,7 +6,7 @@ import ar.edu.ub.club.agenda.aplicacion.FiltroDisponibilidad;
 import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
 import ar.edu.ub.club.agenda.dominio.ReglaReserva;
 import ar.edu.ub.club.agenda.dominio.TurnoDisponible;
-import ar.edu.ub.club.compartido.dominio.RelojSistema;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.seguridad.ControlAcceso;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
 import ar.edu.ub.club.compartido.ui.OpcionSeleccion;
@@ -60,6 +60,9 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
     /** Verificación polimórfica de permisos (¿es administrativo?). */
     private final ControlAcceso controlAcceso;
 
+    /** Reloj del club: fecha de hoy para el rango consultable del calendario (MODELO §12.4, punto 10). */
+    private final Reloj reloj;
+
     /** Mensaje que reemplaza la grilla cuando no hay deportes activos (CU-26 flujo Sin deportes activos). */
     static final String SIN_DEPORTES = "No hay canchas disponibles para reservar.";
 
@@ -88,16 +91,18 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
      * @param servicioReservas fachada de reservas
      * @param usuarioActual cuenta de la sesión
      * @param controlAcceso verificación de permisos
+     * @param reloj fecha actual del club ({@code Reloj.hoy()}); agregado en la versión 7.0 (MODELO §12.4, punto 10)
      */
     public PresentadorDisponibilidadCanchas(ServicioRecursos servicioRecursos, ServicioAgenda servicioAgenda,
                                             ServicioSocios servicioSocios, ServicioReservas servicioReservas,
-                                            UsuarioActual usuarioActual, ControlAcceso controlAcceso) {
+                                            UsuarioActual usuarioActual, ControlAcceso controlAcceso, Reloj reloj) {
         this.servicioRecursos = servicioRecursos;
         this.servicioAgenda = servicioAgenda;
         this.servicioSocios = servicioSocios;
         this.servicioReservas = servicioReservas;
         this.usuarioActual = usuarioActual;
         this.controlAcceso = controlAcceso;
+        this.reloj = reloj;
     }
 
     /**
@@ -301,14 +306,14 @@ public class PresentadorDisponibilidadCanchas extends PresentadorBase<PantallaDi
     }
 
     /**
-     * Calcula el rango de fechas consultables (de hoy a hoy + {@code anticipacionMaximaDias}, RN-13) en la zona del
-     * club y lo entrega a la pantalla.
+     * Calcula el rango de fechas consultables (de hoy a hoy + {@code anticipacionMaximaDias}, RN-13) según el reloj
+     * del club ({@code Reloj.hoy()}) y lo entrega a la pantalla.
      *
      * <p>Casos de uso: CU-26
      * @param regla reglas de reserva
      */
     private void mostrarRango(ReglaReserva regla) {
-        LocalDate hoy = LocalDate.now(RelojSistema.ZONA_CLUB);
+        LocalDate hoy = reloj.hoy();
         pantalla.mostrarRangoCalendario(hoy, hoy.plusDays(regla.getAnticipacionMaximaDias()));
     }
 }

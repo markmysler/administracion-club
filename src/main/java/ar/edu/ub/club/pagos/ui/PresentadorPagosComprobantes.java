@@ -2,6 +2,7 @@ package ar.edu.ub.club.pagos.ui;
 
 import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.accesos.dominio.Usuario;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.seguridad.ControlAcceso;
 import ar.edu.ub.club.compartido.seguridad.Permiso;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
@@ -16,6 +17,7 @@ import ar.edu.ub.club.socios.aplicacion.ServicioSocios;
 import ar.edu.ub.club.socios.aplicacion.SocioActual;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -51,6 +53,9 @@ public class PresentadorPagosComprobantes extends PresentadorBase<PantallaPagosC
     /** Verifica qué permiso de consulta tiene la cuenta. */
     private final ControlAcceso controlAcceso;
 
+    /** Reloj del club: fecha de hoy para el rango inicial de la vista (MODELO §12.4, punto 10). */
+    private final Reloj reloj;
+
     /**
      * Crea el presentador con sus dependencias.
      *
@@ -62,12 +67,13 @@ public class PresentadorPagosComprobantes extends PresentadorBase<PantallaPagosC
      * @param usuarioActual cuenta de la sesión
      * @param socioActual socio de la sesión
      * @param controlAcceso control de acceso
+     * @param reloj fecha actual del club ({@code Reloj.hoy()}); agregado en la versión 7.0 (MODELO §12.4, punto 10)
      */
     public PresentadorPagosComprobantes(ServicioPagos servicioPagos, ServicioSocios servicioSocios,
                                         ServicioCuotas servicioCuotas,
                                         ServicioGruposFamiliares servicioGruposFamiliares,
                                         UsuarioActual usuarioActual, SocioActual socioActual,
-                                        ControlAcceso controlAcceso) {
+                                        ControlAcceso controlAcceso, Reloj reloj) {
         this.servicioPagos = servicioPagos;
         this.servicioSocios = servicioSocios;
         this.servicioCuotas = servicioCuotas;
@@ -75,6 +81,20 @@ public class PresentadorPagosComprobantes extends PresentadorBase<PantallaPagosC
         this.usuarioActual = usuarioActual;
         this.socioActual = socioActual;
         this.controlAcceso = controlAcceso;
+        this.reloj = reloj;
+    }
+
+    /**
+     * Fecha actual del club ({@code Reloj.hoy()}), que la vista usa para el rango inicial de fechas (últimos 12 meses); así la vista no depende del
+     * reloj del sistema ni guarda servicios.
+     *
+     * <p>Agregado en la versión 7.0 (MODELO §12.4, punto 10).
+     *
+     * <p>Casos de uso: CU-05, CU-37
+     * @return fecha de hoy en la zona del club
+     */
+    public LocalDate hoy() {
+        return reloj.hoy();
     }
 
     /**

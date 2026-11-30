@@ -14,6 +14,7 @@ import ar.edu.ub.club.reservas.aplicacion.ServicioReservas;
 import ar.edu.ub.club.reservas.dominio.Reserva;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -74,6 +75,19 @@ public class PresentadorReservasClub extends PresentadorBase<PantallaReservasClu
         this.servicioAgenda = servicioAgenda;
         this.usuarioActual = usuarioActual;
         this.reloj = reloj;
+    }
+
+    /**
+     * Fecha actual del club ({@code Reloj.hoy()}), que la vista usa para la fecha inicial del filtro (reservas del día); así la vista no depende del
+     * reloj del sistema ni guarda servicios.
+     *
+     * <p>Agregado en la versión 7.0 (MODELO §12.4, punto 10).
+     *
+     * <p>Casos de uso: CU-31
+     * @return fecha de hoy en la zona del club
+     */
+    public LocalDate hoy() {
+        return reloj.hoy();
     }
 
     /**

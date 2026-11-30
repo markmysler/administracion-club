@@ -4,7 +4,7 @@ import ar.edu.ub.club.agenda.aplicacion.DatosDisponibilidad;
 import ar.edu.ub.club.agenda.aplicacion.DatosFeriado;
 import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
 import ar.edu.ub.club.agenda.dominio.DisponibilidadClub;
-import ar.edu.ub.club.compartido.dominio.RelojSistema;
+import ar.edu.ub.club.compartido.dominio.Reloj;
 import ar.edu.ub.club.compartido.excepciones.ConfirmacionRequeridaException;
 import ar.edu.ub.club.compartido.ui.FilaResumenReserva;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
@@ -29,14 +29,19 @@ public class PresentadorDisponibilidadClub extends PresentadorBase<PantallaDispo
     /** Fachada del módulo agenda. */
     private final ServicioAgenda servicioAgenda;
 
+    /** Reloj del club: fecha de hoy para filtrar los feriados futuros y acotar el calendario (MODELO §12.4, punto 10). */
+    private final Reloj reloj;
+
     /**
-     * Crea el presentador con la fachada (inyección por constructor).
+     * Crea el presentador con la fachada y el reloj del club (inyección por constructor).
      *
      * <p>Casos de uso: CU-24
      * @param servicioAgenda fachada del módulo agenda
+     * @param reloj fecha actual del club ({@code Reloj.hoy()}); agregado en la versión 7.0 (MODELO §12.4, punto 10)
      */
-    public PresentadorDisponibilidadClub(ServicioAgenda servicioAgenda) {
+    public PresentadorDisponibilidadClub(ServicioAgenda servicioAgenda, Reloj reloj) {
         this.servicioAgenda = servicioAgenda;
+        this.reloj = reloj;
     }
 
     /**
@@ -48,7 +53,7 @@ public class PresentadorDisponibilidadClub extends PresentadorBase<PantallaDispo
      * <p>Casos de uso: CU-24
      */
     public void cargar() {
-        LocalDate hoy = LocalDate.now(RelojSistema.ZONA_CLUB);
+        LocalDate hoy = reloj.hoy();
         Optional<DisponibilidadClub> disponibilidad = consultar(servicioAgenda::consultarDisponibilidadClub);
         disponibilidad.ifPresent(d -> pantalla.mostrarDisponibilidad(DatosDisponibilidad.desde(d),
                 d.getFeriados().stream().filter(f -> f.getFecha().isAfter(hoy)).map(FilaFeriado::desde).toList()));

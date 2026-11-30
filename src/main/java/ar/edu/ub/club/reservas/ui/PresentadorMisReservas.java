@@ -3,7 +3,6 @@ package ar.edu.ub.club.reservas.ui;
 import ar.edu.ub.club.accesos.aplicacion.UsuarioActual;
 import ar.edu.ub.club.agenda.aplicacion.ServicioAgenda;
 import ar.edu.ub.club.compartido.dominio.Reloj;
-import ar.edu.ub.club.compartido.dominio.RelojSistema;
 import ar.edu.ub.club.compartido.excepciones.ConcurrenciaException;
 import ar.edu.ub.club.compartido.ui.PresentadorBase;
 import ar.edu.ub.club.notificaciones.aplicacion.ServicioNotificaciones;
@@ -81,14 +80,14 @@ public class PresentadorMisReservas extends PresentadorBase<PantallaMisReservas>
     }
 
     /**
-     * Carga inicial de P-21: arma el filtro con estado «Vigentes» (CONFIRMADA) y fechas de hoy a hoy + 30 días (zona
-     * del club), lo muestra con {@code pantalla.mostrarFiltro(desde, hasta, estado)} y llama a {@code
+     * Carga inicial de P-21: arma el filtro con estado «Vigentes» (CONFIRMADA) y fechas de hoy a hoy + 30 días (hoy
+     * según {@code Reloj.hoy()}), lo muestra con {@code pantalla.mostrarFiltro(desde, hasta, estado)} y llama a {@code
      * cargar(filtro)}.
      *
      * <p>Casos de uso: CU-29
      */
     public void cargarInicial() {
-        LocalDate hoy = LocalDate.now(RelojSistema.ZONA_CLUB);
+        LocalDate hoy = reloj.hoy();
         FiltroReservas inicial = new FiltroReservas();
         inicial.setDesde(hoy);
         inicial.setHasta(hoy.plusDays(DIAS_FILTRO_INICIAL));
